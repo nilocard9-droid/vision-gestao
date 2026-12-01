@@ -221,7 +221,7 @@
       { nome: 'Equipe', linhas: [['Nome', 'E-mail', 'Cargo', 'Setor', 'Celular', 'Papel no projeto']] },
       { nome: 'Documentos', linhas: [['Arquivo', 'Ação (vazio = documento do projeto)']] },
       { nome: 'Instruções', linhas: [['Como usar'], ['1. Preencha as abas. Só a coluna Ação é obrigatória.'], ['2. Vários projetos? Acrescente a coluna Projeto na aba Ações.'], ['3. Status: A fazer, Em andamento, Aguardando, Concluída ou Cancelada.'], ['4. Datas: dia/mês/ano.'], ['5. Junte os documentos: coloque a planilha e os arquivos numa pasta ou ZIP. Arquivo dentro de uma pasta com o nome da ação vai para a ação.'], ['6. Importe em Projetos › Importar projeto. Você confere tudo antes de gravar.'], [''], ['Pessoas já cadastradas no VISION'] ].concat(us.map(function (u) { return [u.nome]; })) }
-    ]);
+    ], { modelo: true });
   };
 
   /* ---------- gravação ---------- */

@@ -7,7 +7,6 @@
 (function () {
   'use strict';
   var V = window.V, X = V.X, esc = V.esc, ic = V.ic, ES = V.ESTR = {};
-  var EXCELJS = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
 
   ES.PERSP = [
     { id: 'pac', nome: 'Pacientes e sociedade', curto: 'Pacientes', cor: '#164C72', ic: 'equipe' },
@@ -197,76 +196,97 @@
       'Medições': [].concat.apply([], e.kpis.map(function (k) { return ES.medicoes(k).map(function (m) { return [k.nome, m.periodo, m.valor]; }); }))
     };
   }
-  var argb = function (hex) { return 'FF' + String(hex || '#164C72').replace('#', '').toUpperCase(); };
   ES.excel = function (soModelo) {
-    var e = soModelo === 'vazio' ? ES.vazio() : E(), nome = soModelo ? 'VISION - modelo do planejamento estrategico' : 'VISION - desdobramento estrategico ' + V.iso();
-    return V.carregarScript(EXCELJS).then(function () {
-      var wb = new window.ExcelJS.Workbook(); wb.creator = 'VISION';
-      var borda = { style: 'thin', color: { argb: 'FFCFD8E0' } }, bordas = { top: borda, left: borda, bottom: borda, right: borda };
+    var e = soModelo === 'vazio' ? ES.vazio() : E(), nome = soModelo ? 'VISION - modelo do planejamento estrategico' : 'VISION - planejamento estrategico ' + V.iso(), XV = X.XV;
+    return XV.carregar().then(function (ExcelJS) {
+      var wb = new ExcelJS.Workbook(); wb.creator = 'VISION'; wb.created = new Date();
+      var C = XV.C, bordas = XV.bordas(), pinta = XV.preencher, cab = function (cel, cor) { cel.font = { bold: true, size: 10, color: { argb: C.branco } }; pinta(cel, cor || C.azul); cel.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; cel.border = { bottom: { style: 'medium', color: { argb: C.ouro } } }; };
+      var clara = function (hex, k) { var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '') || [0, '16', '4C', '72']; return 'FF' + [1, 2, 3].map(function (i) { var v = parseInt(m[i], 16); return Math.round(v + (255 - v) * k).toString(16).padStart(2, '0'); }).join('').toUpperCase(); };
       if (!soModelo) {
-        var ws = wb.addWorksheet('Fluxograma', { views: [{ showGridLines: false, state: 'frozen', ySplit: 3 }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 8 } });
-        ws.columns = [32, 3, 30, 3, 36, 3, 38, 3, 32, 3, 40].map(function (w) { return { width: w }; });
-        ws.mergeCells(1, 1, 1, 11); var c1 = ws.getCell(1, 1); c1.value = (e.titulo || 'Planejamento Estratégico') + ' — desdobramento até as ações · ' + (V.S.org.nome || ''); c1.font = { bold: true, size: 15, color: { argb: 'FF10324B' } };
-        ws.getRow(1).height = 26;
-        COLS.forEach(function (c, i) { var cel = ws.getCell(3, 1 + i * 2); cel.value = c[1].toUpperCase(); cel.font = { bold: true, size: 9, color: { argb: 'FF8A99A6' } }; cel.alignment = { horizontal: 'center' }; });
-        var arv = ES.arvore({ maxAcoes: 200 }); (function folhas(n) { n.f = n.filhos.length ? n.filhos.reduce(function (a, c) { return a + folhas(c); }, 0) : 1; return n.f; })(arv);
-        (function pinta(n, col, r0) {
-          var r1 = r0 + n.f - 1, c = 1 + col * 2; if (r1 > r0) ws.mergeCells(r0, c, r1, c);
-          var cel = ws.getCell(r0, c), cheio = n.tipo === 'plano' || n.tipo === 'eixo', farol = n.farol ? { ok: '● ', warn: '● ', bad: '● ', none: '○ ' }[n.farol] : '';
-          cel.value = { richText: [].concat(farol ? [{ text: farol, font: { color: { argb: argb(COR_FAROL[n.farol]) }, size: 12 } }] : []).concat([{ text: n.rot, font: { bold: true, size: 10, color: { argb: cheio ? 'FFFFFFFF' : 'FF10324B' } } }]).concat(n.sub ? [{ text: '\n' + n.sub, font: { size: 8.5, color: { argb: cheio ? 'FFE6EDF2' : 'FF6E7C88' } } }] : []) };
-          cel.alignment = { wrapText: true, vertical: 'middle', horizontal: 'left', indent: 1 };
-          cel.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: cheio ? argb(n.cor) : n.tipo === 'acao' ? 'FFF7F9FB' : 'FFFFFFFF' } };
-          cel.border = Object.assign({}, bordas, n.cor && !cheio ? { left: { style: 'thick', color: { argb: argb(n.cor) } } } : {});
-          if (col > 0) { if (r1 > r0) ws.mergeCells(r0, c - 1, r1, c - 1); var s = ws.getCell(r0, c - 1); s.value = '➜'; s.font = { color: { argb: 'FFB8C4CE' }, size: 11 }; s.alignment = { horizontal: 'center', vertical: 'middle' }; }
-          var r = r0; n.filhos.forEach(function (f) { pinta(f, col + 1, r); r += f.f; });
-        })(arv, 0, 4);
-        for (var i = 4; i < 4 + arv.f; i++) ws.getRow(i).height = 34;
-      }
-      if (!soModelo && e.objetivos.length) {
-        var wm = wb.addWorksheet('Mapa BSC', { views: [{ showGridLines: false }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1 } });
-        var eixosM = e.eixos.concat(e.objetivos.some(function (o) { return !ES.eixo(o.eixoId); }) ? [{ id: '', nome: 'Sem eixo', cor: '#8A99A6' }] : []);
-        wm.columns = [{ width: 24 }].concat(eixosM.map(function () { return { width: 40 }; }));
-        wm.mergeCells(1, 1, 1, eixosM.length + 1); var tm = wm.getCell(1, 1); tm.value = 'Mapa estratégico (BSC) — ' + (e.titulo || '') + ' · ' + (V.S.org.nome || ''); tm.font = { bold: true, size: 15, color: { argb: 'FF10324B' } }; wm.getRow(1).height = 26;
-        eixosM.forEach(function (ex, i) { var h = wm.getCell(3, i + 2); h.value = ex.nome; h.font = { bold: true, color: { argb: 'FFFFFFFF' } }; h.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(ex.cor) } }; h.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; h.border = bordas; });
-        wm.getRow(3).height = 30;
-        ES.PERSP.forEach(function (p, r) {
-          var lin = 4 + r, pc = wm.getCell(lin, 1); pc.value = p.nome; pc.font = { bold: true, color: { argb: 'FFFFFFFF' } }; pc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(p.cor) } }; pc.alignment = { vertical: 'middle', wrapText: true, indent: 1 }; pc.border = bordas;
-          var maxL = 1;
-          eixosM.forEach(function (ex, i) {
-            var obs = e.objetivos.filter(function (o) { return o.perspectiva === p.id && ((o.eixoId || '') === ex.id || (!ex.id && !ES.eixo(o.eixoId))); }), cel = wm.getCell(lin, i + 2), rt = [];
-            obs.forEach(function (o, n) {
-              var f = ES.objFarol(o), para = (o.contribuiPara || []).map(function (id) { return (ES.objetivo(id) || {}).nome; }).filter(Boolean);
-              if (n) rt.push({ text: '\n\n' });
-              rt.push({ text: '● ', font: { color: { argb: argb(COR_FAROL[f.cls]) }, size: 11 } }, { text: o.nome, font: { bold: true, size: 10, color: { argb: 'FF10324B' } } });
-              if (para.length) rt.push({ text: '\n→ contribui para: ' + para.join('; '), font: { italic: true, size: 8.5, color: { argb: 'FF8A6420' } } });
-              maxL += 2 + (para.length ? 1 : 0);
+        /* ---- capa ---- */
+        var a = ES.alinhamento(), fs = e.kpis.map(ES.farol), q = function (cl) { return fs.filter(function (f) { return f.cls === cl; }).length; };
+        XV.capa(wb, { titulo: e.titulo || 'Planejamento Estratégico', subtitulo: (V.S.org.nome || '') + (e.periodo.inicio ? ' · ' + V.data(e.periodo.inicio) + ' a ' + V.data(e.periodo.fim) : ''),
+          textos: [['MISSÃO', e.missao], ['VISÃO', e.visao], ['VALORES', (e.valores || []).join(' · ')]],
+          cartoes: [{ valor: a.indice + '%', rotulo: 'ÍNDICE DE ALINHAMENTO', cor: C.ouro }, { valor: q('ok'), rotulo: 'KPIs NO ALVO', cor: 'FF2F8A5F' }, { valor: q('warn'), rotulo: 'KPIs EM ATENÇÃO', cor: 'FFC98A12' }, { valor: q('bad'), rotulo: 'KPIs FORA DA META', cor: 'FFC0392B' }, { valor: q('none'), rotulo: 'SEM MEDIÇÃO', cor: 'FF8A99A6' },
+            { valor: e.eixos.length, rotulo: 'EIXOS ESTRATÉGICOS', cor: C.marinho }, { valor: e.objetivos.length, rotulo: 'OBJETIVOS BSC', cor: C.azul }, { valor: e.kpis.length, rotulo: 'KPIs', cor: C.azul }, { valor: (a.projs.length - a.projSemKpi.length) + '/' + a.projs.length, rotulo: 'PROJETOS ALINHADOS', cor: C.marinho }, { valor: (a.acs.length - a.acSem.length) + '/' + a.acs.length, rotulo: 'AÇÕES LIGADAS A KPI', cor: C.marinho }],
+          abas: [['Fluxograma', 'Desdobramento: planejamento → eixos → objetivos → KPIs → projetos → ações'], ['Mapa BSC', 'Objetivos por perspectiva e eixo, com causa → efeito'], ['Painel de KPIs', 'Farol, último valor, meta e atingimento por setor'], ['Projetos', 'Projetos e os KPIs que movem'], ['Ações', 'Cada ação com seu KPI, objetivo e eixo'], ['KPIs', 'Cadastro (também serve de modelo para importar)']] });
+
+        /* ---- fluxograma: árvore em caixas coloridas ---- */
+        var ws = wb.addWorksheet('Fluxograma', { properties: { tabColor: { argb: C.ouro } }, views: [{ showGridLines: false, state: 'frozen', ySplit: 4 }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 8 } });
+        ws.columns = [30, 4, 30, 4, 36, 4, 38, 4, 32, 4, 42].map(function (w) { return { width: w }; });
+        XV.faixa(wb, ws, 11, (e.titulo || 'Planejamento Estratégico') + ' — desdobramento até as ações', XV.sub() + ' · farol: ● verde no alvo · amarelo atenção · vermelho fora da meta · cinza sem medição');
+        COLS.forEach(function (c, i) { var cel = ws.getCell(4, 1 + i * 2); cel.value = c[1].toUpperCase(); cab(cel, i ? C.azul : C.marinho); if (i) { var s = ws.getCell(4, i * 2); pinta(s, C.azul); s.border = { bottom: { style: 'medium', color: { argb: C.ouro } } }; } });
+        ws.getRow(4).height = 26;
+        var arv = ES.arvore({ maxAcoes: 200 }); (function folhas(n) { n.f = n.filhos.length ? n.filhos.reduce(function (s2, c) { return s2 + folhas(c); }, 0) : 1; return n.f; })(arv);
+        var corEixo = '';
+        (function desenha(n, col, r0) {
+          var r1 = r0 + n.f - 1, c = 1 + col * 2; if (n.tipo === 'eixo') corEixo = n.cor;
+          if (r1 > r0) ws.mergeCells(r0, c, r1, c);
+          var cel = ws.getCell(r0, c), cheio = n.tipo === 'plano' || n.tipo === 'eixo', bola = n.farol || (n.tipo === 'acao' ? ({ atrasada: 'bad', vence: 'warn', parada: 'warn', ok: 'ok', emdia: 'ok' })[n.sit] || 'none' : '');
+          var rt = []; if (bola) rt.push({ text: '● ', font: { color: { argb: XV.argb(COR_FAROL[bola]) }, size: 13 } });
+          rt.push({ text: n.rot, font: { bold: true, size: cheio ? 12 : 10.5, color: { argb: cheio ? C.branco : C.tinta } } });
+          if (n.sub) rt.push({ text: '\n' + n.sub, font: { size: 8.5, italic: !cheio, color: { argb: cheio ? 'FFE6EDF2' : C.cinza } } });
+          cel.value = { richText: rt }; cel.alignment = { wrapText: true, vertical: 'middle', horizontal: cheio ? 'center' : 'left', indent: cheio ? 0 : 1 };
+          pinta(cel, cheio ? XV.argb(n.cor) : n.tipo === 'obj' ? clara(corEixo, 0.86) : n.tipo === 'kpi' ? clara(corEixo, 0.93) : n.tipo === 'proj' ? 'FFFFFFFF' : 'FFF8FAFC');
+          var lado = { style: 'thick', color: { argb: XV.argb(n.tipo === 'proj' ? n.cor : corEixo || '#164C72') } };
+          cel.border = cheio ? { top: { style: 'medium', color: { argb: C.branco } }, bottom: { style: 'medium', color: { argb: C.branco } } } : { top: { style: 'thin', color: { argb: 'FFCFD8E0' } }, bottom: { style: 'thin', color: { argb: 'FFCFD8E0' } }, right: { style: 'thin', color: { argb: 'FFCFD8E0' } }, left: lado };
+          if (col > 0) { if (r1 > r0) ws.mergeCells(r0, c - 1, r1, c - 1); var s = ws.getCell(r0, c - 1); s.value = '➜'; s.font = { color: { argb: XV.argb(corEixo || '#B8C4CE') }, size: 14, bold: true }; s.alignment = { horizontal: 'center', vertical: 'middle' }; }
+          var r = r0; n.filhos.forEach(function (f2) { desenha(f2, col + 1, r); r += f2.f; });
+        })(arv, 0, 5);
+        for (var i = 5; i < 5 + arv.f; i++) ws.getRow(i).height = 46;
+
+        /* ---- mapa BSC: perspectivas × eixos ---- */
+        if (e.objetivos.length) {
+          var wm = wb.addWorksheet('Mapa BSC', { properties: { tabColor: { argb: 'FF2F8A5F' } }, views: [{ showGridLines: false }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1, paperSize: 9 } });
+          var eixosM = e.eixos.concat(e.objetivos.some(function (o) { return !ES.eixo(o.eixoId); }) ? [{ id: '', nome: 'Sem eixo', cor: '#8A99A6' }] : []);
+          wm.columns = [{ width: 22 }].concat(eixosM.map(function () { return { width: 40 }; }));
+          XV.faixa(wb, wm, eixosM.length + 1, 'Mapa estratégico (Balanced Scorecard)', (e.titulo || '') + ' · ' + XV.sub());
+          var h0 = wm.getCell(4, 1); h0.value = 'PERSPECTIVA  ╲  EIXO'; cab(h0, C.marinho);
+          eixosM.forEach(function (ex, i2) { var h = wm.getCell(4, i2 + 2); h.value = ex.nome; cab(h, XV.argb(ex.cor)); });
+          wm.getRow(4).height = 34;
+          ES.PERSP.forEach(function (p, r) {
+            var lin = 5 + r, pc = wm.getCell(lin, 1); pc.value = p.nome.toUpperCase(); pc.font = { bold: true, color: { argb: C.branco }, size: 11 }; pinta(pc, XV.argb(p.cor)); pc.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; pc.border = { bottom: { style: 'thick', color: { argb: C.branco } } };
+            var maxL = 2;
+            eixosM.forEach(function (ex, i2) {
+              var obs = e.objetivos.filter(function (o) { return o.perspectiva === p.id && ((o.eixoId || '') === ex.id || (!ex.id && !ES.eixo(o.eixoId))); }), cel = wm.getCell(lin, i2 + 2), rt = [], linhasC = 0;
+              obs.forEach(function (o, n) {
+                var f = ES.objFarol(o), para = (o.contribuiPara || []).map(function (id) { return (ES.objetivo(id) || {}).nome; }).filter(Boolean), nk = e.kpis.filter(function (k) { return k.objetivoId === o.id; }).length;
+                if (n) rt.push({ text: '\n\n' });
+                rt.push({ text: '● ', font: { color: { argb: XV.argb(COR_FAROL[f.cls]) }, size: 13 } }, { text: o.nome, font: { bold: true, size: 10.5, color: { argb: C.tinta } } }, { text: '\n' + nk + ' KPI' + (nk === 1 ? '' : 's') + ' · ' + f.nome, font: { size: 8.5, color: { argb: C.cinza } } });
+                if (para.length) rt.push({ text: '\n➜ ' + para.join('; '), font: { italic: true, size: 8.5, color: { argb: 'FF8A6420' } } });
+                linhasC += 3 + (para.length ? 1 + Math.floor(para.join('; ').length / 45) : 0) + Math.floor(o.nome.length / 42);
+              });
+              maxL = Math.max(maxL, linhasC);
+              cel.value = rt.length ? { richText: rt } : ''; cel.alignment = { wrapText: true, vertical: 'middle', indent: 1 };
+              pinta(cel, obs.length ? clara(ex.cor, 0.88) : 'FFF4F6F8'); cel.border = { top: { style: 'medium', color: { argb: C.branco } }, bottom: { style: 'medium', color: { argb: C.branco } }, left: { style: 'medium', color: { argb: C.branco } }, right: { style: 'medium', color: { argb: C.branco } } };
             });
-            cel.value = rt.length ? { richText: rt } : ''; cel.alignment = { wrapText: true, vertical: 'top', indent: 1 }; cel.border = bordas;
-            cel.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: obs.length ? 'FFFFFFFF' : 'FFF4F6F8' } };
+            wm.getRow(lin).height = Math.max(60, maxL * 13 + 10);
           });
-          wm.getRow(lin).height = Math.max(48, maxL * 13);
-        });
-        var nota = wm.getCell(5 + ES.PERSP.length, 1); nota.value = 'Leitura de baixo para cima: aprendizado → processos → financeira → pacientes. Bolinha = farol dos KPIs (verde no alvo, amarelo atenção, vermelho fora da meta, cinza sem medição).'; nota.font = { italic: true, size: 9, color: { argb: 'FF6E7C88' } };
+          var nota = wm.getCell(6 + ES.PERSP.length, 1); wm.mergeCells(6 + ES.PERSP.length, 1, 6 + ES.PERSP.length, eixosM.length + 1);
+          nota.value = 'Leitura de baixo para cima: aprendizado e crescimento sustenta os processos, que geram resultado financeiro e valor para pacientes e sociedade. ➜ = contribui para (causa → efeito).'; nota.font = { italic: true, size: 9, color: { argb: C.cinza } }; nota.alignment = { wrapText: true };
+        }
+
+        /* ---- painel de KPIs (por setor), projetos e ações ---- */
+        var ordenados = e.kpis.slice().sort(function (x, y) { return String((ES.setor(x.setorId) || {}).nome).localeCompare(String((ES.setor(y.setorId) || {}).nome)); });
+        var wk = XV.tabela(wb, 'Painel de KPIs', ['Setor', 'KPI', 'Objetivo', 'Perspectiva', 'Eixo', 'Último valor', 'Período', 'Meta', 'Melhor quando', 'Atingimento', 'Farol', 'Responsável'],
+          ordenados.map(function (k) { var f = ES.farol(k), o = ES.objetivo(k.objetivoId); return [(ES.setor(k.setorId) || {}).nome || '—', k.nome, o ? o.nome : '—', o ? persp(o.perspectiva).nome : '—', (ES.eixoDoKpi(k) || {}).nome || '—', f.ultimo ? +f.ultimo.valor : '', f.ultimo ? f.ultimo.periodo : '', num(k.meta), k.polaridade === 'menor' ? '↓ menor' : '↑ maior', f.ating != null ? Math.min(100, f.ating) / 100 : '', f.nome, V.nome(k.responsavelId)]; }),
+          { titulo: 'Painel de KPIs por setor', cor: 'FF2F8A5F' });
+        [[6, 15], [8, 15], [10, 15], [11, 14]].forEach(function (w) { wk.getColumn(w[0]).width = w[1]; });
+        ordenados.forEach(function (k, i2) { var cel = wk.getCell(5 + i2, 11), f = ES.farol(k); pinta(cel, XV.argb(COR_FAROL[f.cls])); cel.font = { bold: true, color: { argb: C.branco } }; cel.alignment = { horizontal: 'center', vertical: 'middle' }; var un = unid(k.unidade); if (un) [6, 8].forEach(function (cc) { wk.getCell(5 + i2, cc).numFmt = '#,##0.0# "' + un.replace(/"/g, '') + '"'; }); });
+        XV.tabela(wb, 'Projetos', ['Projeto', 'Eixos', 'Objetivos', 'KPIs', 'Chefe', 'Progresso', 'Status', 'Alinhamento'], V.projetosVisiveis().map(function (p) { var ks = ES.kpisDoProjeto(p); return [p.nome, uniq(ks.map(function (k) { return (ES.eixoDoKpi(k) || {}).nome; })).join('; ') || '—', uniq(ks.map(function (k) { return (ES.objetivo(k.objetivoId) || {}).nome; })).join('; ') || '—', ks.map(function (k) { return k.nome; }).join('; ') || '—', V.nome(p.chefeId), V.progressoProjeto(p.id) / 100, p.status === 'pausado' ? 'Pausado' : 'Ativo', ks.length ? 'Alinhado' : 'Sem alinhamento']; }), { titulo: 'Projetos e os KPIs que movem', cor: 'FF7A4FB3' });
+        XV.tabela(wb, 'Ações', ['Ação', 'Projeto', 'KPI', 'Objetivo', 'Eixo', 'Responsável', 'Data limite', 'Status', 'Situação', 'Progresso'], V.tarefasVisiveis().map(function (t) { var k = ES.kpiDaAcao(t), o = k && ES.objetivo(k.objetivoId); return [t.titulo, (V.projeto(t.projetoId) || {}).nome || '—', k ? k.nome : 'Sem alinhamento', o ? o.nome : '—', (ES.eixoDaAcao(t) || {}).nome || '—', V.nome(t.responsavelId), t.prazo || '', V.statusNome(t.status), V.situacao(t).nome, (t.status === 'concluida' ? 100 : t.progresso || 0) / 100]; }), { titulo: 'Ações ligadas à estratégia', cor: C.azul });
       }
+      /* ---- abas de cadastro (também servem de modelo para importar: cabeçalho na linha 1) ---- */
       var mod = linhasModelo(e);
       Object.keys(ABAS).forEach(function (nomeAba) {
-        var w = wb.addWorksheet(nomeAba, { views: [{ state: 'frozen', ySplit: 1 }] });
-        w.addRow(ABAS[nomeAba]); (mod[nomeAba] || []).forEach(function (l) { w.addRow(l); });
-        w.getRow(1).eachCell(function (c) { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF164C72' } }; c.alignment = { vertical: 'middle', wrapText: true }; });
-        w.columns.forEach(function (col, i) { var m = 12; (mod[nomeAba] || []).forEach(function (l) { m = Math.max(m, String(l[i] == null ? '' : l[i]).length); }); col.width = Math.min(60, Math.max(String(ABAS[nomeAba][i]).length + 2, m + 2)); });
+        var w = XV.tabela(wb, nomeAba, ABAS[nomeAba], mod[nomeAba] || [], { modelo: true, cor: 'FF8A99A6' });
+        if (nomeAba === 'Eixos') (mod.Eixos || []).forEach(function (l, i2) { var c = w.getCell(2 + i2, 2); if (/^#[0-9a-f]{6}$/i.test(l[1] || '')) { pinta(c, XV.argb(l[1])); c.font = { color: { argb: C.branco }, bold: true }; } });
         if (nomeAba === 'Objetivos') for (var r = 2; r <= Math.max(60, (mod.Objetivos || []).length + 20); r++) w.getCell(r, 2).dataValidation = { type: 'list', allowBlank: true, formulae: ['"' + ES.PERSP.map(function (p) { return p.nome; }).join(',') + '"'] };
         if (nomeAba === 'KPIs') for (var r2 = 2; r2 <= Math.max(80, (mod.KPIs || []).length + 30); r2++) { w.getCell(r2, 6).dataValidation = { type: 'list', allowBlank: true, formulae: ['"maior,menor"'] }; w.getCell(r2, 9).dataValidation = { type: 'list', allowBlank: true, formulae: ['"' + ES.FREQ.map(function (f) { return f.nome; }).join(',') + '"'] }; }
       });
-      if (!soModelo) {
-        var add = function (n, cab, ls) { var w = wb.addWorksheet(n, { views: [{ state: 'frozen', ySplit: 1 }] }); w.addRow(cab); ls.forEach(function (l) { w.addRow(l); }); w.getRow(1).eachCell(function (c) { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB88A4A' } }; }); w.columns.forEach(function (col, i) { var m = String(cab[i]).length; ls.forEach(function (l) { m = Math.max(m, String(l[i] == null ? '' : l[i]).length); }); col.width = Math.min(60, m + 2); }); w.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: cab.length } }; return w; };
-        var wk = add('Painel de KPIs', ['Setor', 'KPI', 'Objetivo', 'Perspectiva', 'Eixo', 'Último valor', 'Período', 'Meta', 'Atingimento', 'Farol', 'Responsável'], e.kpis.map(function (k) { var f = ES.farol(k), o = ES.objetivo(k.objetivoId); return [(ES.setor(k.setorId) || {}).nome || '', k.nome, o ? o.nome : '', o ? persp(o.perspectiva).nome : '', (ES.eixoDoKpi(k) || {}).nome || '', f.ultimo ? +f.ultimo.valor : '', f.ultimo ? f.ultimo.periodo : '', num(k.meta), f.ating != null ? f.ating / 100 : '', f.nome, V.nome(k.responsavelId)]; }));
-        wk.getColumn(9).numFmt = '0%'; wk.eachRow(function (row, i) { if (i < 2) return; var f = ES.farol(e.kpis[i - 2]); row.getCell(10).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(COR_FAROL[f.cls]) } }; row.getCell(10).font = { color: { argb: 'FFFFFFFF' }, bold: true }; });
-        add('Projetos', ['Projeto', 'Eixos', 'Objetivos', 'KPIs', 'Chefe', 'Progresso', 'Status'], V.projetosVisiveis().map(function (p) { var ks = ES.kpisDoProjeto(p); return [p.nome, uniq(ks.map(function (k) { return (ES.eixoDoKpi(k) || {}).nome; })).join('; '), uniq(ks.map(function (k) { return (ES.objetivo(k.objetivoId) || {}).nome; })).join('; '), ks.map(function (k) { return k.nome; }).join('; ') || 'SEM ALINHAMENTO', V.nome(p.chefeId), V.progressoProjeto(p.id) / 100, p.status]; })).getColumn(6).numFmt = '0%';
-        add('Ações', ['Ação', 'Projeto', 'KPI', 'Objetivo', 'Eixo', 'Responsável', 'Data limite', 'Status', 'Situação', 'Progresso'], V.tarefasVisiveis().map(function (t) { var k = ES.kpiDaAcao(t), o = k && ES.objetivo(k.objetivoId); return [t.titulo, (V.projeto(t.projetoId) || {}).nome || '', k ? k.nome : 'SEM ALINHAMENTO', o ? o.nome : '', (ES.eixoDaAcao(t) || {}).nome || '', V.nome(t.responsavelId), t.prazo || '', V.statusNome(t.status), V.situacao(t).nome, (t.status === 'concluida' ? 100 : t.progresso || 0) / 100]; })).getColumn(10).numFmt = '0%';
-      }
-      return wb.xlsx.writeBuffer();
-    }).then(function (buf) { V.baixar(nome + '.xlsx', new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); V.registrar('Excel do planejamento', nome); V.toast(soModelo ? 'Modelo baixado. Preencha e use "Importar Excel".' : 'Excel do desdobramento baixado.'); })
-      .catch(function (er) { console.warn(er); V.toast('Sem o gerador de Excel (internet?). Baixando versão simples.'); var m = linhasModelo(e); return X.excel(nome, Object.keys(ABAS).map(function (n) { return { nome: n, linhas: [ABAS[n]].concat(m[n]) }; })); });
+      return XV.salvar(wb, nome);
+    }).then(function () { V.registrar('Excel do planejamento', nome); V.toast(soModelo ? 'Modelo baixado. Preencha e use "Importar Excel".' : 'Excel do planejamento baixado.'); })
+      .catch(function (er) { console.warn(er); V.toast('Sem o gerador de Excel (internet?). Baixando versão simples.'); var m = linhasModelo(e); return X.excelSimples(nome, Object.keys(ABAS).map(function (n) { return { nome: n, linhas: [ABAS[n]].concat(m[n]) }; })); });
   };
   function uniq(l) { return l.filter(function (x, i) { return x && l.indexOf(x) === i; }); }
 
