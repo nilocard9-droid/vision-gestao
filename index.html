@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>VISION — Gestão Estratégica</title>
+  <meta name="description" content="VISION: gestão de tarefas, projetos, reuniões e cobranças com inteligência artificial.">
+  <meta name="theme-color" content="#164C72" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0B2035" media="(prefers-color-scheme: dark)">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="icons/icon-64.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="preload" href="fonts/public-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/source-serif-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    (function () { try { var t = localStorage.getItem('vision-tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) {} })();
+    window.addEventListener('error', function (e) {
+      var b = document.getElementById('boot');
+      if (b) b.insertAdjacentHTML('beforeend', '<p style="margin:12px 0 0;color:#b8322a;font-weight:700">Erro ao abrir: ' + String(e.message || e).replace(/</g, '&lt;') + '</p>');
+    });
+  </script>
+  <link rel="stylesheet" href="styles.css?v=2.17.1">
+</head>
+<body>
+  <a class="skip" href="#main">Pular para o conteúdo</a>
+  <div id="app">
+    <div class="boot" id="boot">
+      <img src="img/logo-vision.png" alt="" width="160">
+      <p>Abrindo o VISION…</p>
+    </div>
+  </div>
+  <div id="modal-root"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="js/nucleo.js?v=2.17.1"></script>
+  <script src="js/servidor-cliente.js?v=2.17.1"></script>
+  <script src="js/lgpd.js?v=2.17.1"></script>
+  <script src="js/graficos.js?v=2.17.1"></script>
+  <script src="js/ia.js?v=2.17.1"></script>
+  <script src="js/voz.js?v=2.17.1"></script>
+  <script src="js/voz-ui.js?v=2.17.1"></script>
+  <script src="js/exporta.js?v=2.17.1"></script>
+  <script src="js/pdf-doc.js?v=2.17.1"></script>
+  <script src="js/telas.js?v=2.17.1"></script>
+  <script src="js/aprovacoes.js?v=2.17.1"></script>
+  <script src="js/membros.js?v=2.17.1"></script>
+  <script src="js/skills-github.js?v=2.17.1"></script>
+  <script src="js/skills.js?v=2.17.1"></script>
+  <script src="js/github.js?v=2.17.1"></script>
+  <script src="js/rotinas.js?v=2.17.1"></script>
+  <script src="js/marca.js?v=2.17.1"></script>
+  <script src="js/briefing.js?v=2.17.1"></script>
+  <script src="js/importa-projeto.js?v=2.17.1"></script>
+  <script src="js/arquivo.js?v=2.17.1"></script>
+  <script src="js/automacao.js?v=2.17.1"></script>
+  <script src="js/mapa-pdf.js?v=2.17.1"></script>
+  <script src="js/reunioes.js?v=2.17.1"></script>
+  <script src="js/pasta.js?v=2.17.1"></script>
+  <script src="js/assistente.js?v=2.17.1"></script>
+  <script src="js/estrategia.js?v=2.17.1"></script>
+  <script src="js/parecer.js?v=2.17.1"></script>
+  <script src="js/busca.js?v=2.17.1"></script>
+  <script src="js/app.js?v=2.17.1"></script>
+</body>
+</html>

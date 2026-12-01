@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 72" width="240" height="72">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E3B86B"/><stop offset="1" stop-color="#B88A4A"/></linearGradient></defs>
+  <circle cx="36" cy="36" r="30" fill="#164C72"/>
+  <path d="M12 46 Q36 22 60 46 Z" fill="url(#g)"/>
+  <rect x="31" y="14" width="10" height="28" rx="2" fill="#FFFFFF"/>
+  <rect x="22" y="23" width="28" height="10" rx="2" fill="#FFFFFF"/>
+  <text x="76" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="600" fill="#6E7C88" letter-spacing="2">HOSPITAL</text>
+  <text x="76" y="54" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700" fill="#10324B">Vale Aurora</text>
+</svg>
