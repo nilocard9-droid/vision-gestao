@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   var SESSAO = 'vision-sessao';
 
-  function logoInst(cls) { return V.S.org.logo ? '<img class="' + (cls || '') + '" src="' + esc(V.S.org.logo) + '" alt="' + esc(V.S.org.nome) + '">' : '<img class="logo-light ' + (cls || '') + '" src="img/logo-inst.svg" alt="' + esc(V.S.org.nome || 'Instituição') + '"><img class="logo-dark ' + (cls || '') + '" src="img/logo-inst-dark.svg" alt="">'; }
+  function logoInst(cls) { return V.S.org.logo ? '<img class="' + (cls || '') + '" src="' + esc(V.S.org.logo) + '" alt="' + esc(V.S.org.nome) + '">' : '<img class="logo-light ' + (cls || '') + '" src="img/logo-uhsf.png" alt="' + esc(V.S.org.nome || 'Instituição') + '"><img class="logo-dark ' + (cls || '') + '" src="img/logo-uhsf-dark.png" alt="">'; }
   function seloVision() { return '<div class="selo"><img class="logo-light" src="img/logo-vision.png" alt="VISION"><img class="logo-dark" src="img/logo-vision-dark.png" alt="VISION"><span class="reflexo" style="--logo:url(img/logo-vision.png)"></span></div><div class="ornamento" aria-hidden="true"><i></i><b></b><i></i></div>'; }
   function brilho() { setTimeout(function () { var s = V.$('.selo'); if (s) s.classList.add('brilha'); }, 900); }
   function botaoTema() { return '<button class="icon-btn tema" data-tema aria-label="Alternar tema claro/escuro" title="Alternar tema"><span class="lua">' + ic('lua') + '</span><span class="sol">' + ic('sol') + '</span></button>'; }
@@ -19,7 +19,7 @@
     app.innerHTML = '<div class="login intro"><div class="inst-corner">' + botaoTema() + '</div><div class="login-card" style="width:min(100%,520px)">' + seloVision() +
       '<p class="login-sub">Gestão estratégica com inteligência artificial</p>' +
       '<form class="card login-form" data-f><h2 style="margin:0">Configuração inicial</h2><p class="muted" style="margin:0">Cadastre a instituição e o administrador. Depois você cria diretores, coordenadores e colaboradores.</p>' +
-      '<label class="field"><span>Instituição / empresa gerida</span><input class="input" name="org" value="Hospital Vale Aurora" required></label>' +
+      '<label class="field"><span>Instituição / empresa gerida</span><input class="input" name="org" value="Hospital São Francisco" required></label>' +
       '<div class="grid g2"><label class="field"><span>Seu nome</span><input class="input" name="nome" required></label><label class="field"><span>Cargo</span><input class="input" name="cargo" placeholder="Diretor(a) / Gestor(a)"></label></div>' +
       '<div class="grid g2"><label class="field"><span>E-mail</span><input class="input" type="email" name="email"></label><label class="field"><span>Senha (mín. 8, letras e números)</span><input class="input" type="password" name="senha" autocomplete="new-password" required></label></div>' +
       '<button class="btn primary block" type="submit">' + ic('check') + 'Criar e entrar</button>' +
@@ -541,12 +541,12 @@
   function sairDemo() { try { if (V.PUBLICO) sessionStorage.setItem('vision-fora-demo', '1'); sessionStorage.removeItem('vision-modo'); sessionStorage.removeItem(SESSAO); } catch (e) { /* ok */ } location.hash = ''; location.reload(); }
   V.sairDemo = sairDemo;
 
-  var DEMO_VERSAO = 5; // muda quando a demonstração muda: a base de demonstração é recriada
+  var DEMO_VERSAO = 6; // muda quando a demonstração muda: a base de demonstração é recriada
   function demo() {
-    V.S = V.estadoVazio(); V.S.org.nome = 'Hospital Vale Aurora'; V.S.demo = true;
+    V.S = V.estadoVazio(); V.S.org.nome = 'Hospital São Francisco'; V.S.demo = true;
     var mk = function (nome, papel, cargo, setor, chefe, email) { return { id: V.uid(), nome: nome, papel: papel, cargo: cargo, setor: setor, chefeId: chefe || '', email: email, ativo: true, criadoEm: new Date().toISOString() }; };
-    var dir = mk('Ricardo Almeida', 'admin', 'Diretor Médico', 'Diretoria', '', 'diretoria@exemplo.com');
-    var ges = mk('Helena Martins', 'gestor', 'Gerente de Qualidade', 'Qualidade', dir.id, 'qualidade@exemplo.com');
+    var dir = mk('Ricardo Almeida', 'admin', 'Diretor Geral', 'Diretoria', '', 'diretoria@exemplo.com');
+    var ges = mk('Helena Martins', 'gestor', 'Diretora de Qualidade e Assistência', 'Diretoria', dir.id, 'qualidade@exemplo.com');
     var c1 = mk('Rafael Souza', 'coordenador', 'Coordenador do Pronto-Socorro', 'Assistencial', dir.id, 'ps@exemplo.com');
     var c2 = mk('Marina Lopes', 'coordenador', 'Coordenadora de Enfermagem', 'Assistencial', ges.id, 'enfermagem@exemplo.com');
     var c3 = mk('Paulo Henrique', 'coordenador', 'Coordenador Administrativo', 'Administrativo', dir.id, 'adm@exemplo.com');

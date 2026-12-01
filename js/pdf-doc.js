@@ -34,7 +34,7 @@
       var img = new Image(), fim = function (v) { ok(v); };
       img.onerror = function () { fim(null); };
       img.onload = function () { try { var h = 120, w = Math.round(img.width / img.height * h), c = document.createElement('canvas'); c.width = w; c.height = h; var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h); fim({ url: c.toDataURL('image/jpeg', 0.9), p: w / h }); } catch (e) { fim(null); } };
-      img.src = V.S.org.logo || 'img/logo-inst.svg'; setTimeout(function () { fim(null); }, 2500);
+      img.src = V.S.org.logo || 'img/logo-uhsf.png'; setTimeout(function () { fim(null); }, 2500);
     });
   }
 

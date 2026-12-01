@@ -179,7 +179,7 @@
 
   /* ---------- papéis e permissões ---------- */
   V.PAPEIS = {
-    admin: { nivel: 4, nome: 'Administrador', desc: 'Tudo o que o Diretor faz, mais cadastros de pessoas, chaves de IA, backup e auditoria' },
+    admin: { nivel: 4, nome: 'Diretor (admin)', desc: 'Diretor com administração do sistema: tudo o que o Diretor faz, mais cadastros de pessoas, chaves de IA, backup e auditoria' },
     gestor: { nivel: 3, nome: 'Diretor', desc: 'Acesso a tudo de todos; cria projetos sem validação; valida os projetos dos coordenadores; dá parecer nas ações' },
     coordenador: { nivel: 2, nome: 'Coordenador', desc: 'Acesso só aos seus projetos e ações; cria projetos que aguardam a validação da direção' },
     colaborador: { nivel: 1, nome: 'Colaborador', desc: 'Acesso às suas ações e aos projetos em que participa; não cria projetos' }

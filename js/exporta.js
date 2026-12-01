@@ -41,7 +41,7 @@
   /* ----- documento com timbre (PDF pela impressão do navegador, ou Word) ----- */
   function timbre(titulo, subtitulo, corpoHtml) {
     var base = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
-    var logoInst = V.S.org.logo || (base + 'img/logo-inst.svg');
+    var logoInst = V.S.org.logo || (base + 'img/logo-uhsf.png');
     return '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>' + esc(titulo) + '</title><style>' +
       '@page{size:A4;margin:18mm 16mm}body{font:11.5pt/1.55 "Segoe UI",Arial,sans-serif;color:#10324B;margin:0}' +
       'header{display:flex;align-items:center;gap:14px;border-bottom:2px solid #B88A4A;padding-bottom:10px;margin-bottom:6px}header img{height:58px}header .t{flex:1}' +
