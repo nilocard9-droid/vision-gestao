@@ -817,3 +817,8 @@ tr.clicavel { cursor: pointer; } tr.clicavel:hover td { background: var(--surfac
 .estr-prev-arv { max-height: 46vh; overflow: auto; font-size: 13.5px; display: grid; gap: 10px; } .estr-prev-arv ul { margin: 4px 0; padding-left: 18px; }
 .estr-sug { display: grid; gap: 8px; max-height: 55vh; overflow: auto; margin-top: 10px; } .estr-sug-i { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; } .estr-sug-i .badge { margin: 3px 3px 3px 0; }
 @media (max-width: 760px) { .estr-hero { grid-template-columns: 1fr; } .estr-persp { grid-template-columns: 1fr; } .estr-persp-n { flex-direction: row; align-items: center; } .estr-obj { width: 100%; } }
+
+.estr-para { grid-column: 2; color: var(--ouro) !important; font-style: italic; }
+.estr-xl { display: flex; gap: 14px; align-items: center; border-left: 5px solid var(--ouro); } .estr-xl > div:first-child svg { width: 30px; height: 30px; color: var(--ouro); }
+.estr-desd { border-top: 5px solid var(--cor); } .estr-desd + .estr-desd { margin-top: 12px; } .estr-desd h3 { margin: 0 0 8px; color: var(--cor); font-size: 16px; }
+.estr-desd .estr-desd-obj { vertical-align: top; min-width: 200px; border-right: 1px solid var(--line); } .estr-desd .badge { margin: 2px 2px 2px 0; text-decoration: none; }

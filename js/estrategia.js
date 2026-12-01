@@ -8,7 +8,6 @@
   'use strict';
   var V = window.V, X = V.X, esc = V.esc, ic = V.ic, ES = V.ESTR = {};
   var EXCELJS = 'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
-  var JSPDF = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
 
   ES.PERSP = [
     { id: 'pac', nome: 'Pacientes e sociedade', curto: 'Pacientes', cor: '#164C72', ic: 'equipe' },
@@ -156,7 +155,6 @@
 
   /* =================== fluxograma do desdobramento (árvore com coordenadas) =================== */
   var COLS = [['plano', 'Planejamento'], ['eixo', 'Eixos estratégicos'], ['obj', 'Objetivos (BSC)'], ['kpi', 'KPIs por setor'], ['proj', 'Projetos'], ['acao', 'Ações']];
-  var CW = 224, GAP = 46, NH = 52, STEP = 62, TOPO = 44;
   ES.arvore = function (f) {
     f = f || {}; var e = E(), projs = V.projetosVisiveis(), acs = V.tarefasVisiveis().filter(function (t) { return t.status !== 'cancelada' && (f.concluidas !== false || t.status !== 'concluida'); });
     var no = function (tipo, id, rot, sub, cor, extra) { return Object.assign({ tipo: tipo, id: id, rot: rot, sub: sub || '', cor: cor || '', filhos: [] }, extra || {}); };
@@ -180,83 +178,7 @@
     });
     return raiz;
   };
-  ES.layout = function (raiz) {
-    var nos = [], arestas = [];
-    (function folhas(n) { n.f = n.filhos.length ? n.filhos.reduce(function (a, c) { return a + folhas(c); }, 0) : 1; return n.f; })(raiz);
-    (function pos(n, nivel, y0) {
-      n.x = nivel * (CW + GAP); n.y = TOPO + y0 * STEP + (n.f * STEP - STEP) / 2; n.nivel = nivel; nos.push(n);
-      var y = y0; n.filhos.forEach(function (c) { pos(c, nivel + 1, y); arestas.push([n, c]); y += c.f; });
-    })(raiz, 0, 0);
-    return { nos: nos, arestas: arestas, w: COLS.length * (CW + GAP) - GAP, h: TOPO + raiz.f * STEP };
-  };
-  function quebra(t, max, lin) {
-    var ps = String(t || '').split(/\s+/), out = [], cur = '';
-    ps.forEach(function (p) { if ((cur + ' ' + p).trim().length > max && cur) { out.push(cur); cur = p; } else cur = (cur + ' ' + p).trim(); });
-    if (cur) out.push(cur);
-    if (out.length > lin) { out = out.slice(0, lin); out[lin - 1] = out[lin - 1].replace(/.{0,2}$/, '') + '…'; }
-    return out;
-  }
   var COR_SIT = { atrasada: '#C0392B', vence: '#C98A12', parada: '#D9822B', ok: '#2F8A5F', emdia: '#164C72', espera: '#C98A12', cancel: '#8A99A6', invalida: '#C0392B' };
-  ES.svg = function (L) {
-    var s = '<svg class="fluxo-svg" viewBox="0 0 ' + L.w + ' ' + L.h + '" width="' + L.w + '" height="' + L.h + '" role="img" aria-label="Fluxograma do desdobramento estratégico">';
-    COLS.forEach(function (c, i) { s += '<text class="fx-col" x="' + (i * (CW + GAP) + CW / 2) + '" y="18" text-anchor="middle">' + esc(c[1].toUpperCase()) + '</text>'; });
-    L.arestas.forEach(function (a) { var x1 = a[0].x + CW, y1 = a[0].y + NH / 2, x2 = a[1].x, y2 = a[1].y + NH / 2, m = (x1 + x2) / 2; s += '<path class="fx-aresta" d="M' + x1 + ' ' + y1 + ' C' + m + ' ' + y1 + ' ' + m + ' ' + y2 + ' ' + x2 + ' ' + y2 + '"/>'; });
-    L.nos.forEach(function (n) {
-      var cheio = n.tipo === 'plano' || n.tipo === 'eixo', ls = quebra(n.rot, (n.farol || n.sit) ? 27 : 31, n.sub ? 2 : 3), attrs = n.tipo === 'acao' ? ' data-tarefa="' + n.id + '"' : n.tipo === 'kpi' ? ' data-fx-kpi="' + n.id + '"' : n.tipo === 'obj' ? ' data-fx-obj="' + n.id + '"' : '';
-      var g = '<g class="fx-no fx-' + n.tipo + '"' + attrs + ' transform="translate(' + n.x + ' ' + n.y + ')"><title>' + esc(n.rot + (n.sub ? ' — ' + n.sub : '')) + '</title>';
-      g += cheio ? '<rect width="' + CW + '" height="' + NH + '" rx="11" fill="' + esc(n.cor) + '"/>' : '<rect class="fx-card" width="' + CW + '" height="' + NH + '" rx="9"/>' + (n.cor ? '<rect width="5" height="' + NH + '" rx="2" fill="' + esc(n.cor) + '"/>' : '');
-      var x0 = cheio ? 12 : 14, temBola = n.farol || n.sit;
-      if (temBola) { g += '<circle cx="' + (CW - 12) + '" cy="12" r="5.5" fill="' + (n.farol ? COR_FAROL[n.farol] : COR_SIT[n.sit] || '#8A99A6') + '"/>'; }
-      var y = n.sub ? (ls.length === 1 ? 22 : 17) : (NH / 2 - (ls.length - 1) * 7 + 4);
-      ls.forEach(function (l, i) { g += '<text class="' + (cheio ? 'fx-tc' : 'fx-t') + '" x="' + x0 + '" y="' + (y + i * 14) + '">' + esc(l) + '</text>'; });
-      if (n.sub) g += '<text class="' + (cheio ? 'fx-sc' : 'fx-s') + '" x="' + x0 + '" y="' + (NH - 8) + '">' + esc(quebra(n.sub, 40, 1)[0]) + '</text>';
-      if (n.tipo === 'proj') g += '<rect x="' + x0 + '" y="' + (NH - 4) + '" width="' + (CW - x0 - 10) + '" height="2.5" rx="1" class="fx-trilho"/><rect x="' + x0 + '" y="' + (NH - 4) + '" width="' + Math.max(2, (CW - x0 - 10) * (n.pct || 0) / 100) + '" height="2.5" rx="1" fill="' + esc(n.cor) + '"/>';
-      g += '</g>';
-      if (n.tipo === 'proj' || n.tipo === 'mais') g = '<a href="#/projetos/' + esc(n.id) + '">' + g + '</a>';
-      s += g;
-    });
-    return s + '</svg>';
-  };
-
-  /* ---------- PDF vetorial: uma página por eixo, página do tamanho do desenho ---------- */
-  function limpar(t) { return String(t == null ? '' : t).replace(/[→➜]/g, '>').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/…/g, '...').replace(/‰/g, ' por mil').replace(/[^\x20-\xFF•–—]/g, '').trim(); }
-  function rgb(hex) { var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(hex || '')); return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [22, 76, 114]; }
-  ES.pdfFluxo = function (f) {
-    return V.carregarScript(JSPDF).then(function () {
-      var e = E(), eixos = (f && f.eixo) ? [f.eixo] : E().eixos.map(function (x) { return x.id; }).concat(e.objetivos.some(function (o) { return !ES.eixo(o.eixoId); }) ? ['__sem'] : []), doc = null, pags = 0;
-      eixos.forEach(function (eid) {
-        var arv = ES.arvore(Object.assign({}, f, { eixo: eid === '__sem' ? '' : eid })); if (eid === '__sem') arv.filhos = arv.filhos.filter(function (x) { return !x.id; }); if (!arv.filhos.length) return;
-        var L = ES.layout(arv), k = 400 / L.w, W = 420, H = Math.max(297, L.h * k + 46);
-        if (!doc) doc = new window.jspdf.jsPDF({ orientation: 'l', unit: 'mm', format: [W, H] }); else doc.addPage([W, H], 'l'); pags++;
-        try { doc.addImage(window.V_MARCA.jpg, 'JPEG', 10, 7, 13, 13); } catch (er) { /* sem marca */ }
-        var ex = ES.eixo(eid);
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(184, 138, 74); doc.text('VISION · DESDOBRAMENTO ESTRATÉGICO', 27, 11.5);
-        doc.setFontSize(15); doc.setTextColor(16, 50, 75); doc.text(limpar((e.titulo || 'Planejamento Estratégico') + ' — ' + (ex ? ex.nome : 'Sem eixo definido')), 27, 18);
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(120, 135, 147); doc.text(limpar((V.S.org.nome || '') + ' · gerado em ' + V.dataHora(new Date().toISOString()) + ' · farol: verde no alvo, amarelo atenção, vermelho fora da meta, cinza sem medição'), 27, 22.5);
-        doc.setDrawColor(184, 138, 74); doc.setLineWidth(0.6); doc.line(10, 25.5, W - 10, 25.5);
-        var ox = 10, oy = 28, P = function (v) { return v * k; };
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(P(10) * 2.835); doc.setTextColor(120, 135, 147);
-        COLS.forEach(function (c, i) { doc.text(c[1].toUpperCase(), ox + P(i * (CW + GAP) + CW / 2), oy + P(16), { align: 'center' }); });
-        doc.setDrawColor(184, 196, 206); doc.setLineWidth(Math.max(0.2, P(1.4)));
-        L.arestas.forEach(function (a) { var x1 = ox + P(a[0].x + CW), y1 = oy + P(a[0].y + NH / 2), x2 = ox + P(a[1].x), y2 = oy + P(a[1].y + NH / 2), m = (x2 - x1) / 2; doc.lines([[m, 0, m, y2 - y1, x2 - x1, y2 - y1]], x1, y1, [1, 1], 'S'); });
-        L.nos.forEach(function (n) {
-          var x = ox + P(n.x), y = oy + P(n.y), w = P(CW), h = P(NH), cheio = n.tipo === 'plano' || n.tipo === 'eixo';
-          if (cheio) { doc.setFillColor.apply(doc, rgb(n.cor)); doc.roundedRect(x, y, w, h, P(10), P(10), 'F'); }
-          else { doc.setFillColor(255, 255, 255); doc.setDrawColor(207, 216, 224); doc.setLineWidth(Math.max(0.15, P(1))); doc.roundedRect(x, y, w, h, P(8), P(8), 'FD'); if (n.cor) { doc.setFillColor.apply(doc, rgb(n.cor)); doc.rect(x, y + P(2), P(5), h - P(4), 'F'); } }
-          if (n.farol || n.sit) { doc.setFillColor.apply(doc, rgb(n.farol ? COR_FAROL[n.farol] : COR_SIT[n.sit] || '#8A99A6')); doc.circle(x + w - P(12), y + P(12), P(5.5), 'F'); }
-          var ls = quebra(limpar(n.rot), (n.farol || n.sit) ? 27 : 31, n.sub ? 2 : 3), y0 = n.sub ? (ls.length === 1 ? 22 : 17) : (NH / 2 - (ls.length - 1) * 7 + 4), x0 = cheio ? 12 : 14;
-          doc.setFont('helvetica', 'bold'); doc.setFontSize(P(11.5) * 2.835); if (cheio) doc.setTextColor(255, 255, 255); else doc.setTextColor(16, 50, 75);
-          ls.forEach(function (l, i) { doc.text(l, x + P(x0), y + P(y0 + i * 14)); });
-          if (n.sub) { doc.setFont('helvetica', 'normal'); doc.setFontSize(P(9.5) * 2.835); if (cheio) doc.setTextColor(235, 240, 244); else doc.setTextColor(110, 124, 136); doc.text(quebra(limpar(n.sub), 40, 1)[0] || '', x + P(x0), y + P(NH - 8)); }
-          if (n.tipo === 'proj') { doc.setFillColor(225, 231, 236); doc.rect(x + P(x0), y + h - P(4), P(CW - x0 - 10), P(2.5), 'F'); doc.setFillColor.apply(doc, rgb(n.cor)); doc.rect(x + P(x0), y + h - P(4), Math.max(0.3, P((CW - x0 - 10) * (n.pct || 0) / 100)), P(2.5), 'F'); }
-        });
-      });
-      if (!doc) throw new Error('Nada para desenhar: cadastre eixos, objetivos e KPIs.');
-      return X.pdfPronto(doc, 'Desdobramento estratégico', pags);
-    });
-  };
-
-  /* ---------- Excel desenhado (ExcelJS): fluxograma + abas que também servem de modelo para importar ---------- */
   var ABAS = {
     Identidade: ['Campo', 'Valor'],
     Eixos: ['Eixo', 'Cor', 'Descrição'],
@@ -299,6 +221,32 @@
           var r = r0; n.filhos.forEach(function (f) { pinta(f, col + 1, r); r += f.f; });
         })(arv, 0, 4);
         for (var i = 4; i < 4 + arv.f; i++) ws.getRow(i).height = 34;
+      }
+      if (!soModelo && e.objetivos.length) {
+        var wm = wb.addWorksheet('Mapa BSC', { views: [{ showGridLines: false }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1 } });
+        var eixosM = e.eixos.concat(e.objetivos.some(function (o) { return !ES.eixo(o.eixoId); }) ? [{ id: '', nome: 'Sem eixo', cor: '#8A99A6' }] : []);
+        wm.columns = [{ width: 24 }].concat(eixosM.map(function () { return { width: 40 }; }));
+        wm.mergeCells(1, 1, 1, eixosM.length + 1); var tm = wm.getCell(1, 1); tm.value = 'Mapa estratégico (BSC) — ' + (e.titulo || '') + ' · ' + (V.S.org.nome || ''); tm.font = { bold: true, size: 15, color: { argb: 'FF10324B' } }; wm.getRow(1).height = 26;
+        eixosM.forEach(function (ex, i) { var h = wm.getCell(3, i + 2); h.value = ex.nome; h.font = { bold: true, color: { argb: 'FFFFFFFF' } }; h.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(ex.cor) } }; h.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; h.border = bordas; });
+        wm.getRow(3).height = 30;
+        ES.PERSP.forEach(function (p, r) {
+          var lin = 4 + r, pc = wm.getCell(lin, 1); pc.value = p.nome; pc.font = { bold: true, color: { argb: 'FFFFFFFF' } }; pc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(p.cor) } }; pc.alignment = { vertical: 'middle', wrapText: true, indent: 1 }; pc.border = bordas;
+          var maxL = 1;
+          eixosM.forEach(function (ex, i) {
+            var obs = e.objetivos.filter(function (o) { return o.perspectiva === p.id && ((o.eixoId || '') === ex.id || (!ex.id && !ES.eixo(o.eixoId))); }), cel = wm.getCell(lin, i + 2), rt = [];
+            obs.forEach(function (o, n) {
+              var f = ES.objFarol(o), para = (o.contribuiPara || []).map(function (id) { return (ES.objetivo(id) || {}).nome; }).filter(Boolean);
+              if (n) rt.push({ text: '\n\n' });
+              rt.push({ text: '● ', font: { color: { argb: argb(COR_FAROL[f.cls]) }, size: 11 } }, { text: o.nome, font: { bold: true, size: 10, color: { argb: 'FF10324B' } } });
+              if (para.length) rt.push({ text: '\n→ contribui para: ' + para.join('; '), font: { italic: true, size: 8.5, color: { argb: 'FF8A6420' } } });
+              maxL += 2 + (para.length ? 1 : 0);
+            });
+            cel.value = rt.length ? { richText: rt } : ''; cel.alignment = { wrapText: true, vertical: 'top', indent: 1 }; cel.border = bordas;
+            cel.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: obs.length ? 'FFFFFFFF' : 'FFF4F6F8' } };
+          });
+          wm.getRow(lin).height = Math.max(48, maxL * 13);
+        });
+        var nota = wm.getCell(5 + ES.PERSP.length, 1); nota.value = 'Leitura de baixo para cima: aprendizado → processos → financeira → pacientes. Bolinha = farol dos KPIs (verde no alvo, amarelo atenção, vermelho fora da meta, cinza sem medição).'; nota.font = { italic: true, size: 9, color: { argb: 'FF6E7C88' } };
       }
       var mod = linhasModelo(e);
       Object.keys(ABAS).forEach(function (nomeAba) {
@@ -535,7 +483,7 @@
     if (!ks.length) return '<div class="card estr-proj s12"><h2>' + ic('alvo') + 'Alinhamento estratégico</h2><div class="notice warn">' + ic('alerta') + '<div>Este projeto ainda não está ligado a nenhum KPI do planejamento. ' + (V.lideraProjeto(p) ? 'Use <b>Editar</b> › Alinhamento estratégico' + (ES.podeEditar() ? ' ou <b>Alinhar com IA</b> no Planejamento.' : '.') : '') + '</div></div></div>';
     var grupos = {}; (ts || []).forEach(function (t) { var k = ES.kpiDaAcao(t); if (k) (grupos[k.id] = grupos[k.id] || []).push(t); });
     var eixos = uniq(ks.map(function (k) { return (ES.eixoDoKpi(k) || { id: '' }).id; }));
-    return '<div class="card estr-proj s12"><h2>' + ic('alvo') + 'Alinhamento estratégico <small class="muted">— projeto dividido por eixo</small><span class="spacer"></span><a class="btn sm" href="#/estrategia?aba=fluxo">' + ic('fluxo', 'ic-sm') + 'Ver no fluxograma</a></h2><div class="estr-eixos-proj">' + eixos.map(function (eid) {
+    return '<div class="card estr-proj s12"><h2>' + ic('alvo') + 'Alinhamento estratégico <small class="muted">— projeto dividido por eixo</small><span class="spacer"></span><a class="btn sm" href="#/estrategia?aba=fluxo">' + ic('lista', 'ic-sm') + 'Ver desdobramento</a></h2><div class="estr-eixos-proj">' + eixos.map(function (eid) {
       var ex = ES.eixo(eid) || { nome: 'Sem eixo', cor: '#8A99A6' }, kk = ks.filter(function (k) { return ((ES.eixoDoKpi(k) || {}).id || '') === eid; });
       return '<div class="estr-ep" style="--cor:' + esc(ex.cor) + '"><div class="estr-ep-h">' + esc(ex.nome) + '</div>' + kk.map(function (k) {
         var f = ES.farol(k), o = ES.objetivo(k.objetivoId), lista = grupos[k.id] || [];
@@ -554,11 +502,11 @@
   };
 
   /* =================== TELA =================== */
-  var ABAS_T = [['visao', 'Visão geral', 'painel'], ['mapa', 'Mapa BSC', 'alvo'], ['kpis', 'KPIs por setor', 'grafico'], ['fluxo', 'Fluxograma', 'fluxo'], ['estrutura', 'Estrutura', 'hierarquia']];
+  var ABAS_T = [['visao', 'Visão geral', 'painel'], ['mapa', 'Mapa BSC', 'alvo'], ['kpis', 'KPIs por setor', 'grafico'], ['fluxo', 'Desdobramento', 'lista'], ['estrutura', 'Estrutura', 'hierarquia']];
   V.telas.estrategia = function (main, params) {
     var e = ES.dados(), aba = ABAS_T.some(function (a) { return a[0] === params.aba; }) ? params.aba : 'visao', ed = ES.podeEditar();
     var botoesTopo = '<div class="row estr-botoes">' + (ed ? '<button class="btn" data-imp-docs title="A IA lê o plano estratégico (PDF, Word, planilha, imagem) e monta a estrutura">' + ic('ia') + 'Importar documentos</button><button class="btn" data-imp-xl>' + ic('planilha') + 'Importar Excel</button><button class="btn" data-modelo>' + ic('baixar') + 'Modelo Excel</button>' : '') +
-      (e ? '<button class="btn gold" data-xl-fluxo>' + ic('planilha') + 'Excel do desdobramento</button><button class="btn" data-pdf-fluxo>' + ic('pdf') + 'Fluxograma PDF</button>' : '') + '</div>';
+      (e ? '<button class="btn gold" data-xl-fluxo>' + ic('planilha') + 'Fluxograma em Excel</button>' : '') + '</div>';
     if (!e) {
       main.insertAdjacentHTML('beforeend', '<div class="card estr-vazio"><div class="estr-vazio-ic">' + ic('alvo') + '</div><h2>Planejamento Estratégico</h2><p>Monte o encadeamento completo: <b>missão e visão → eixos → objetivos do Balanced Scorecard → KPIs por setor → projetos → ações</b>. Tudo ligado, com farol de metas e fluxograma em Excel e PDF.</p>' +
         (ed ? '<div class="row" style="justify-content:center;flex-wrap:wrap;gap:8px"><button class="btn primary" data-zero>' + ic('editar') + 'Começar do zero</button>' + botoesTopo.replace('<div class="row estr-botoes">', '').replace(/<\/div>$/, '') + '</div>' : '<p class="muted">A direção ainda não cadastrou o planejamento.</p>') + '</div>');
@@ -579,7 +527,6 @@
     if (q('[data-imp-xl]')) q('[data-imp-xl]').onclick = ES.importarExcel;
     if (q('[data-modelo]')) q('[data-modelo]').onclick = function () { ES.excel(ES.dados() ? 'modelo' : 'vazio'); };
     if (q('[data-xl-fluxo]')) q('[data-xl-fluxo]').onclick = function () { V.toast('Montando o Excel…'); ES.excel(); };
-    if (q('[data-pdf-fluxo]')) q('[data-pdf-fluxo]').onclick = function () { V.toast('Desenhando o fluxograma…'); ES.pdfFluxo({}).then(function (d) { V.baixar(d.nome, d.blob); V.registrar('PDF do fluxograma estratégico', ''); V.toast('PDF baixado (' + d.paginas + ' página(s), uma por eixo).'); }).catch(function (er) { V.toast(er.message); }); };
   }
   function detalheObj(id) {
     var o = ES.objetivo(id); if (!o) return; var e = E(), ks = e.kpis.filter(function (k) { return k.objetivoId === o.id; }), causas = e.objetivos.filter(function (x) { return (x.contribuiPara || []).indexOf(o.id) >= 0; });
@@ -618,24 +565,14 @@
 
   function mapa(c) {
     var e = E();
-    c.innerHTML = '<div class="estr-legenda">' + e.eixos.map(function (x) { return '<span><i style="background:' + esc(x.cor) + '"></i>' + esc(x.nome) + '</span>'; }).join('') + '<span class="muted" style="margin-left:auto">Setas: causa → efeito · bolinha: farol dos KPIs</span></div>' +
-      '<div class="estr-mapa" data-mapa>' + ES.PERSP.map(function (p) {
+    c.innerHTML = '<div class="estr-legenda">' + e.eixos.map(function (x) { return '<span><i style="background:' + esc(x.cor) + '"></i>' + esc(x.nome) + '</span>'; }).join('') + '<span class="muted" style="margin-left:auto">Bolinha: farol dos KPIs · clique para ver KPIs e causa → efeito</span></div>' +
+      '<div class="estr-mapa">' + ES.PERSP.map(function (p) {
         var obs = e.objetivos.filter(function (o) { return o.perspectiva === p.id; }).sort(function (a, b) { return e.eixos.indexOf(ES.eixo(a.eixoId)) - e.eixos.indexOf(ES.eixo(b.eixoId)); });
-        return '<div class="estr-persp" style="--pc:' + p.cor + '"><div class="estr-persp-n">' + ic(p.ic, 'ic-sm') + '<span>' + esc(p.nome) + '</span></div><div class="estr-objs">' + (obs.length ? obs.map(function (o) { var ex = ES.eixo(o.eixoId), f = ES.objFarol(o), nk = e.kpis.filter(function (k) { return k.objetivoId === o.id; }).length; return '<button class="estr-obj" data-fx-obj="' + o.id + '" data-oid="' + o.id + '" style="--cor:' + esc(ex ? ex.cor : '#8A99A6') + '">' + bola(f.cls, f.nome) + '<b>' + esc(o.nome) + '</b><small>' + nk + ' KPI' + (nk === 1 ? '' : 's') + (ex ? ' · ' + esc(ex.nome) : '') + '</small></button>'; }).join('') : '<span class="muted" style="padding:10px">Sem objetivos nesta perspectiva.</span>') + '</div></div>';
-      }).join('') + '<svg class="estr-setas" aria-hidden="true"><defs><marker id="seta-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--ouro)"/></marker></defs></svg></div>';
-    var box = c.querySelector('[data-mapa]'), svg = box.querySelector('.estr-setas');
-    function setas() {
-      var r0 = box.getBoundingClientRect(), s = '<defs>' + svg.querySelector('defs').innerHTML + '</defs>';
-      svg.setAttribute('width', r0.width); svg.setAttribute('height', r0.height);
-      e.objetivos.forEach(function (o) { (o.contribuiPara || []).forEach(function (dst) {
-        var a = box.querySelector('[data-oid="' + o.id + '"]'), b = box.querySelector('[data-oid="' + dst + '"]'); if (!a || !b) return;
-        var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect(), x1 = ra.left + ra.width / 2 - r0.left, y1 = (ra.top > rb.top ? ra.top : ra.bottom) - r0.top, x2 = rb.left + rb.width / 2 - r0.left, y2 = (ra.top > rb.top ? rb.bottom : rb.top) - r0.top;
-        if (Math.abs(ra.top - rb.top) < 4) { y1 = ra.top + ra.height / 2 - r0.top; y2 = rb.top + rb.height / 2 - r0.top; x1 = (ra.left < rb.left ? ra.right : ra.left) - r0.left; x2 = (ra.left < rb.left ? rb.left : rb.right) - r0.left; }
-        var my = (y1 + y2) / 2; s += '<path d="M' + x1 + ' ' + y1 + ' C' + x1 + ' ' + my + ' ' + x2 + ' ' + my + ' ' + x2 + ' ' + y2 + '" fill="none" stroke="var(--ouro)" stroke-width="1.8" stroke-opacity=".75" marker-end="url(#seta-m)"/>';
-      }); });
-      svg.innerHTML = s;
-    }
-    requestAnimationFrame(setas); var ro = window.ResizeObserver ? new ResizeObserver(setas) : null; if (ro) ro.observe(box);
+        return '<div class="estr-persp" style="--pc:' + p.cor + '"><div class="estr-persp-n">' + ic(p.ic, 'ic-sm') + '<span>' + esc(p.nome) + '</span></div><div class="estr-objs">' + (obs.length ? obs.map(function (o) {
+          var ex = ES.eixo(o.eixoId), f = ES.objFarol(o), nk = e.kpis.filter(function (k) { return k.objetivoId === o.id; }).length, para = (o.contribuiPara || []).map(function (id) { return (ES.objetivo(id) || {}).nome; }).filter(Boolean);
+          return '<button class="estr-obj" data-fx-obj="' + o.id + '" style="--cor:' + esc(ex ? ex.cor : '#8A99A6') + '">' + bola(f.cls, f.nome) + '<b>' + esc(o.nome) + '</b><small>' + nk + ' KPI' + (nk === 1 ? '' : 's') + (ex ? ' · ' + esc(ex.nome) : '') + '</small>' + (para.length ? '<small class="estr-para">→ ' + esc(para.join(' · ')) + '</small>' : '') + '</button>';
+        }).join('') : '<span class="muted" style="padding:10px">Sem objetivos nesta perspectiva.</span>') + '</div></div>';
+      }).join('') + '</div>';
   }
 
   function kpis(c, params) {
@@ -660,21 +597,28 @@
   }
 
   function fluxo(c, params) {
-    var e = E(), f = { eixo: params.eixo || '', acoes: params.acoes !== '0', concluidas: params.conc === '1' }, zoom = 1;
-    c.innerHTML = '<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><select class="input" data-eixo style="width:auto"><option value="">Todos os eixos</option>' + e.eixos.map(function (x) { return '<option value="' + x.id + '"' + (x.id === f.eixo ? ' selected' : '') + '>' + esc(x.nome) + '</option>'; }).join('') + '</select>' +
-      '<label class="row" style="gap:6px"><input type="checkbox" data-acoes' + (f.acoes ? ' checked' : '') + '> Mostrar ações</label><label class="row" style="gap:6px"><input type="checkbox" data-conc' + (f.concluidas ? ' checked' : '') + '> Incluir concluídas</label><span class="spacer"></span>' +
-      '<div class="row" style="gap:4px"><button class="btn sm" data-z="-" aria-label="Diminuir">−</button><button class="btn sm" data-z="0">Ajustar</button><button class="btn sm" data-z="+" aria-label="Aumentar">+</button></div><button class="btn sm" data-pdf2>' + ic('pdf', 'ic-sm') + 'PDF</button><button class="btn sm" data-mail>' + ic('email', 'ic-sm') + 'E-mail</button><button class="btn sm gold" data-xl2>' + ic('planilha', 'ic-sm') + 'Excel</button></div>' +
-      '<div class="estr-fluxo-leg"><span><i style="background:' + COR_FAROL.ok + '"></i>no alvo / em dia</span><span><i style="background:' + COR_FAROL.warn + '"></i>atenção / vence logo</span><span><i style="background:' + COR_FAROL.bad + '"></i>fora da meta / atrasada</span><span><i style="background:' + COR_FAROL.none + '"></i>sem medição</span><span class="muted">Clique em um KPI, projeto ou ação para abrir.</span></div><div class="estr-fluxo" data-fluxo></div>';
-    var box = c.querySelector('[data-fluxo]'), L;
-    function desenha() { L = ES.layout(ES.arvore(f)); box.innerHTML = L.nos.length > 1 ? ES.svg(L) : '<div class="empty">' + ic('fluxo') + 'Cadastre eixos, objetivos e KPIs (aba Estrutura) para ver o desdobramento.</div>'; aplicaZoom(); history.replaceState(null, '', '#/estrategia?aba=fluxo' + (f.eixo ? '&eixo=' + f.eixo : '') + (f.acoes ? '' : '&acoes=0') + (f.concluidas ? '&conc=1' : '')); }
-    function aplicaZoom() { var s = box.querySelector('svg'); if (!s) return; s.setAttribute('width', Math.round(L.w * zoom)); s.setAttribute('height', Math.round(L.h * zoom)); }
+    var e = E(), f = { eixo: params.eixo || '' };
+    c.innerHTML = '<div class="card estr-xl"><div>' + ic('planilha') + '</div><div style="flex:1"><b>Fluxograma em Excel</b><br><small class="muted">Planejamento → eixos → objetivos BSC → KPIs por setor → projetos → ações, desenhado em caixas coloridas, mais as abas Mapa BSC, Painel de KPIs, Projetos e Ações.</small></div><button class="btn gold" data-xl2>' + ic('baixar') + 'Baixar Excel</button></div>' +
+      '<div class="row" style="gap:8px;margin:14px 0 10px"><select class="input" data-eixo style="width:auto"><option value="">Todos os eixos</option>' + e.eixos.map(function (x) { return '<option value="' + x.id + '"' + (x.id === f.eixo ? ' selected' : '') + '>' + esc(x.nome) + '</option>'; }).join('') + '</select></div><div data-desd></div>';
+    var box = c.querySelector('[data-desd]');
+    function desenha() {
+      var arv = ES.arvore({ eixo: f.eixo, maxAcoes: 999 });
+      box.innerHTML = arv.filhos.length ? arv.filhos.map(function (ne) {
+        return '<div class="card estr-desd" style="--cor:' + esc(ne.cor) + '"><h3>' + esc(ne.rot) + '</h3>' + (ne.filhos.length ? '<div class="table-wrap"><table class="tb"><thead><tr><th>Objetivo (BSC)</th><th>KPI · setor</th><th>Atual / meta</th><th>Projetos</th><th>Ações</th></tr></thead><tbody>' +
+          ne.filhos.map(function (no) {
+            var ks = no.filhos.length ? no.filhos : [null];
+            return ks.map(function (nk, i) {
+              var k = nk && ES.kpi(nk.id), fk = k && ES.farol(k), acoes = nk ? nk.filhos.reduce(function (a, np) { return a + np.filhos.filter(function (x) { return x.tipo === 'acao'; }).length; }, 0) : 0, atras = nk ? nk.filhos.reduce(function (a, np) { return a + np.filhos.filter(function (x) { return x.sit === 'atrasada'; }).length; }, 0) : 0;
+              return '<tr>' + (i === 0 ? '<td rowspan="' + ks.length + '" class="estr-desd-obj"><a href="#" data-fx-obj="' + no.id + '"><b>' + esc(no.rot) + '</b></a><div class="t-sub">' + esc(no.sub) + '</div></td>' : '') +
+                (k ? '<td>' + bola(fk.cls, fk.nome) + '<a href="#" data-fx-kpi="' + k.id + '">' + esc(k.nome) + '</a><div class="t-sub">' + esc((ES.setor(k.setorId) || {}).nome || '') + '</div></td><td class="num">' + (fk.ultimo ? fmt(fk.ultimo.valor, k.unidade) : '—') + ' / ' + fmt(num(k.meta), k.unidade) + '</td>' +
+                  '<td>' + (nk.filhos.length ? nk.filhos.map(function (np) { return '<a class="badge" href="#/projetos/' + esc(np.id) + '">' + esc(np.rot) + ' · ' + (np.pct || 0) + '%</a>'; }).join(' ') : '<span class="badge b-warn">sem projeto</span>') + '</td><td class="num">' + acoes + (atras ? ' <span class="badge b-bad">' + atras + ' atrasada(s)</span>' : '') + '</td>'
+                  : '<td colspan="4"><span class="badge b-warn">objetivo sem KPI</span></td>') + '</tr>';
+            }).join('');
+          }).join('') + '</tbody></table></div>' : '<small class="muted">Sem objetivos neste eixo.</small>') + '</div>';
+      }).join('') : '<div class="card empty">' + ic('lista') + 'Cadastre eixos, objetivos e KPIs (aba Estrutura).</div>';
+      history.replaceState(null, '', '#/estrategia?aba=fluxo' + (f.eixo ? '&eixo=' + f.eixo : ''));
+    }
     c.querySelector('[data-eixo]').onchange = function () { f.eixo = this.value; desenha(); };
-    c.querySelector('[data-acoes]').onchange = function () { f.acoes = this.checked; desenha(); };
-    c.querySelector('[data-conc]').onchange = function () { f.concluidas = this.checked; desenha(); };
-    V.$$('[data-z]', c).forEach(function (b) { b.onclick = function () { zoom = b.dataset.z === '+' ? Math.min(2, zoom + 0.15) : b.dataset.z === '-' ? Math.max(0.3, zoom - 0.15) : Math.min(1, (box.clientWidth - 8) / L.w); aplicaZoom(); }; });
-    var gerar = function () { return ES.pdfFluxo(f); };
-    c.querySelector('[data-pdf2]').onclick = function () { V.toast('Desenhando o fluxograma…'); gerar().then(function (d) { V.baixar(d.nome, d.blob); V.toast('PDF baixado.'); }).catch(function (er) { V.toast(er.message); }); };
-    c.querySelector('[data-mail]').onclick = function () { X.mandarPdf({ titulo: 'Desdobramento estratégico — ' + e.titulo, gerar: gerar, html: '', para: [] }); };
     c.querySelector('[data-xl2]').onclick = function () { V.toast('Montando o Excel…'); ES.excel(); };
     desenha();
   }
