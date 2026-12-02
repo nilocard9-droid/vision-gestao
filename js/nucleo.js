@@ -180,16 +180,16 @@
   /* ---------- papéis e permissões ---------- */
   V.PAPEIS = {
     admin: { nivel: 4, nome: 'Diretor (admin)', desc: 'Diretor com administração do sistema: tudo o que o Diretor faz, mais cadastros de pessoas, chaves de IA, backup e auditoria' },
-    gestor: { nivel: 3, nome: 'Diretor', desc: 'Acesso a tudo de todos; cria projetos sem validação; valida os projetos dos coordenadores; dá parecer nas ações' },
+    gestor: { nivel: 3, nome: 'Diretor', desc: 'Acesso a tudo de todos; cria projetos sem validação; valida os projetos dos coordenadores; faz consideração nas ações' },
     coordenador: { nivel: 2, nome: 'Coordenador', desc: 'Acesso só aos seus projetos e ações; cria projetos que aguardam a validação da direção' },
     colaborador: { nivel: 1, nome: 'Colaborador', desc: 'Acesso às suas ações e aos projetos em que participa; não cria projetos' }
   };
   /* limite de atuação de cada nível (o servidor aplica as mesmas regras) */
   V.LIMITES = {
     admin: { ve: ['Tudo de todos: projetos, ações, reuniões, Planejamento Estratégico e Painel Financeiro'], faz: ['Tudo o que o Diretor faz', 'Cadastra pessoas e define o nível de acesso', 'Configura IA, e-mails, backup e auditoria'], nao: ['Não altera o próprio nível'] },
-    gestor: { ve: ['Tudo de todos: projetos, ações, reuniões, Planejamento Estratégico e Painel Financeiro'], faz: ['Cria projetos sem precisar de validação', 'Valida (dá o selo) nos projetos dos coordenadores', 'Registra parecer nas ações dos outros: vai por e-mail ao líder do projeto e ao responsável', 'Edita o Planejamento Estratégico e o financeiro'], nao: ['Não altera cadastros de administradores'] },
-    coordenador: { ve: ['Só os projetos em que está (chefe, coordenador ou participante) e as ações deles', 'O Planejamento Estratégico (leitura)'], faz: ['Cria projetos — ficam aguardando o selo da Direção', 'Cria e cobra ações dos seus projetos e da sua equipe', 'Lança medição dos KPIs pelos quais responde'], nao: ['Não vê projetos de outras áreas', 'Não vê o Painel Financeiro', 'Não registra parecer da Direção'] },
-    colaborador: { ve: ['Só as próprias ações e os projetos de que participa'], faz: ['Atualiza o andamento e anexa evidências nas suas ações', 'Recebe pareceres e cobranças por e-mail'], nao: ['Não cria projetos', 'Não vê ações de outras pessoas', 'Não vê o Painel Financeiro'] }
+    gestor: { ve: ['Tudo de todos: projetos, ações, reuniões, Planejamento Estratégico e Painel Financeiro'], faz: ['Cria projetos sem precisar de validação', 'Valida (dá o selo) nos projetos dos coordenadores', 'Faz consideração nas ações dos outros: vai por e-mail ao responsável e ao líder do projeto', 'Edita o Planejamento Estratégico e o financeiro'], nao: ['Não altera cadastros de administradores'] },
+    coordenador: { ve: ['Só os projetos em que está (chefe, coordenador ou participante) e as ações deles', 'O Planejamento Estratégico (leitura)'], faz: ['Cria projetos — ficam aguardando o selo da Direção', 'Cria e cobra ações dos seus projetos e da sua equipe', 'Lança medição dos KPIs pelos quais responde', 'Justifica o atraso das ações pelas quais responde'], nao: ['Não vê projetos de outras áreas', 'Não vê o Painel Financeiro', 'Não faz consideração da Direção'] },
+    colaborador: { ve: ['Só as próprias ações e os projetos de que participa'], faz: ['Atualiza o andamento e anexa evidências nas suas ações', 'Justifica o atraso das suas ações e define a nova data'], nao: ['Não cria projetos', 'Não vê ações de outras pessoas', 'Não vê o Painel Financeiro'] }
   };
   V.limiteHtml = function (papel) {
     var l = V.LIMITES[papel]; if (!l) return '';
@@ -278,9 +278,10 @@
   /* justificativa obrigatória do atraso + nova data limite (ou conclusão com atraso) */
   /* o atraso é registrado pelo líder (chefe) do projeto em que a ação está; ação sem projeto: quem a criou */
   V.liderDaAcao = function (t) { var p = V.projeto(t.projetoId); return p ? p.chefeId : t.criadorId; };
-  V.podeJustificar = function (t) { return !!V.eu && (V.liderDaAcao(t) === V.eu.id || V.ehGestor()); }; // líder do projeto ou diretor/administrador
+  V.podeLiderar = function (t) { return !!V.eu && (V.liderDaAcao(t) === V.eu.id || V.ehGestor()); }; // líder do projeto ou diretor: progresso e guardar
+  V.podeJustificar = function (t) { return !!V.eu && !!t && (t.responsavelId === V.eu.id || (t.corresponsaveis || []).indexOf(V.eu.id) >= 0); }; // justificativa do atraso: o dono da ação
   V.justificarAtraso = function (t, opts, depois) {
-    if (!V.podeJustificar(t)) { V.toast('Somente ' + V.nome(V.liderDaAcao(t)) + ' (líder do projeto) ou um diretor registra a justificativa e a nova data limite.'); return; }
+    if (!V.podeJustificar(t)) { V.toast('Somente ' + V.nome(t.responsavelId) + ' (responsável pela ação) registra a justificativa e a nova data limite.'); return; }
     opts = opts || {};
     var d0 = -V.diasAte(t.prazo), sug = function (n) { return V.iso(new Date(Date.now() + n * 864e5)); };
     V.janela({ titulo: 'Data limite vencida — justificativa obrigatória',

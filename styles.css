@@ -900,3 +900,9 @@ tr.clicavel { cursor: pointer; } tr.clicavel:hover td { background: var(--surfac
 
 .estr-hero-acoes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; margin-top: 4px; border-top: 1px solid var(--line); }
 .est-escolha { text-align: left; font: inherit; color: var(--ink); cursor: pointer; } .est-escolha:hover { border-color: var(--ouro); } .est-escolha svg { color: var(--ouro); }
+
+.estr-eixo { cursor: pointer; transition: transform .12s, box-shadow .12s; } .estr-eixo:hover, .estr-eixo:focus-visible { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.25); outline: none; }
+.estr-eixo h3 { color: color-mix(in srgb, var(--cor) 65%, var(--ink)) !important; }
+.estr-eixo-ver { display: inline-flex; gap: 6px; align-items: center; margin-top: 10px; font-size: 12.5px; font-weight: 700; color: var(--ouro); }
+.estr-eixo-res { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 10px; font-size: 13.5px; }
+.estr-eixo-obj { border-left: 4px solid var(--cor); padding: 8px 10px; margin-bottom: 10px; background: var(--surface-2); border-radius: 0 10px 10px 0; } .estr-eixo-obj .table-wrap { margin-top: 8px; }

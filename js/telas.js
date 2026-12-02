@@ -190,7 +190,7 @@
         e.preventDefault(); col.classList.remove('over');
         var t = V.tarefa(arrastado || e.dataTransfer.getData('text/plain')); if (!t || t.status === col.dataset.col) return;
         var alvo = col.dataset.col;
-        if (V.vencida(t)) { if (!V.podeJustificar(t)) { V.toast('Ação vencida: aguardando o líder do projeto (' + V.nome(V.liderDaAcao(t)) + ') registrar a justificativa.'); return; } V.justificarAtraso(t, { concluir: alvo === 'concluida' }, function () { if (alvo !== 'concluida' && t.status !== alvo) mudarStatus(t, alvo); redesenhar(); }); return; }
+        if (V.vencida(t)) { if (!V.podeJustificar(t)) { V.toast('Ação vencida: aguardando ' + V.nome(t.responsavelId) + ' (responsável) registrar a justificativa.'); return; } V.justificarAtraso(t, { concluir: alvo === 'concluida' }, function () { if (alvo !== 'concluida' && t.status !== alvo) mudarStatus(t, alvo); redesenhar(); }); return; }
         mudarStatus(t, alvo); redesenhar();
       });
     });
@@ -233,14 +233,14 @@
      Datas limite anteriores (reprogramadas): amarelo fosco; clique mostra a justificativa do atraso. */
   /* ✓ dourado: só em ação concluída, para o líder do projeto ou diretor */
   function botaoGuardar(t) {
-    if (t.status !== 'concluida' || V.guardada(t) || V.arquivada(t) || !V.podeJustificar(t)) return '';
+    if (t.status !== 'concluida' || V.guardada(t) || V.arquivada(t) || !V.podeLiderar(t)) return '';
     return '<button class="v-ouro" data-nao-abre data-guardar="' + t.id + '" title="Tirar do cronograma e guardar na pasta do projeto" aria-label="Tirar do cronograma e guardar na pasta do projeto: ' + esc(t.titulo) + '">' + ic('check') + '</button>';
   }
   document.addEventListener('click', function (e) {
     var g = e.target.closest('[data-guardar],[data-devolver]'); if (!g || !V.eu) return;
     e.preventDefault(); e.stopPropagation();
     var id = g.dataset.guardar || g.dataset.devolver, t = V.tarefa(id); if (!t) return;
-    if (!V.podeJustificar(t)) { V.toast('Só o líder do projeto ou um diretor pode fazer isso.'); return; }
+    if (!V.podeLiderar(t)) { V.toast('Só o líder do projeto ou um diretor pode fazer isso.'); return; }
     if (g.dataset.guardar) {
       if (!V.projeto(t.projetoId)) { V.toast('Esta ação não tem projeto. Edite a ação e escolha um projeto para guardá-la na pasta.'); return; }
       t.guardada = { em: new Date().toISOString(), por: V.eu.id }; salvarTarefa(t, 'Ação guardada na pasta do projeto'); V.toast('Ação guardada na pasta do projeto ' + V.projeto(t.projetoId).nome + '.');
@@ -396,9 +396,9 @@
     var t = V.tarefa(id); if (!t) return;
     var arq = V.arquivada(t), podeEd = !arq && V.podeEditarTarefa(t), podeAt = !arq && V.podeAtualizarTarefa(t), abaAtual = aba || 'resumo';
     var j = V.janela({ tipo: 'sheet', semFoco: true, tituloHtml: esc(t.titulo),
-      corpo: '<div class="row" data-badges></div><div class="tabs" role="tablist">' + [['resumo', 'Resumo'], ['w5h2', '5W2H'], ['atual', 'Atualizações'], ['parecer', 'Parecer' + (V.PARECER.lista(t).length ? ' (' + V.PARECER.lista(t).length + ')' : '')], ['anexos', 'Anexos'], ['cobr', 'Cobranças']].map(function (a) { return '<button role="tab" data-aba="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div><div data-conteudo></div>',
+      corpo: '<div class="row" data-badges></div><div class="tabs" role="tablist">' + [['resumo', 'Resumo'], ['w5h2', '5W2H'], ['atual', 'Atualizações'], ['parecer', 'Consideração da Direção' + (V.PARECER.lista(t).length ? ' (' + V.PARECER.lista(t).length + ')' : '')], ['anexos', 'Anexos'], ['cobr', 'Cobranças']].map(function (a) { return '<button role="tab" data-aba="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div><div data-conteudo></div>',
       rodape: (podeEd ? '<button class="btn danger" data-excluir>' + ic('lixo') + 'Excluir</button><span class="spacer"></span><button class="btn" data-editar>' + ic('editar') + 'Editar</button>' : '<span class="spacer"></span>') +
-        (V.GITHUB && V.GITHUB.configurado() && V.ehGestor() ? '<button class="btn" data-gh title="' + (t.github ? 'Atualizar a issue #' + esc(t.github.numero) : 'Criar issue no GitHub') + '">' + ic('projetos') + 'GitHub' + (t.github ? ' #' + esc(t.github.numero) : '') + '</button>' : '') + '<button class="btn" data-brief title="Briefing da ação em PDF">' + ic('pdf') + 'Briefing</button><button class="btn ai-btn" data-analisar>' + ic('ia') + 'Analisar</button>' + (t.responsavelId !== V.eu.id || V.eu.papel !== 'colaborador' ? '<button class="btn primary" data-cobrar>' + ic('sino') + 'Cobrar</button>' : ''),
+        (V.GITHUB && V.GITHUB.configurado() && V.ehGestor() ? '<button class="btn" data-gh title="' + (t.github ? 'Atualizar a issue #' + esc(t.github.numero) : 'Criar issue no GitHub') + '">' + ic('projetos') + 'GitHub' + (t.github ? ' #' + esc(t.github.numero) : '') + '</button>' : '') + (V.PARECER.pode(t) ? '<button class="btn gold" data-consid title="Só diretores: a consideração vai por e-mail ao responsável e ao líder do projeto">' + ic('escudo') + 'Consideração</button>' : '') + '<button class="btn" data-brief title="Briefing da ação em PDF">' + ic('pdf') + 'Briefing</button><button class="btn ai-btn" data-analisar>' + ic('ia') + 'Analisar</button>' + (t.responsavelId !== V.eu.id || V.eu.papel !== 'colaborador' ? '<button class="btn primary" data-cobrar>' + ic('sino') + 'Cobrar</button>' : ''),
       aoFechar: function () { V.rota(); },
       aoAbrir: function (el, fechar) {
         var cont = el.querySelector('[data-conteudo]');
@@ -416,11 +416,12 @@
             '<div class="field"><span>Início → Data limite</span><div class="num">' + V.data(t.inicio) + ' → <b>' + V.data(t.prazo) + '</b>' + (t.prazoOriginal && t.prazoOriginal !== t.prazo ? '<br><small class="muted">prazo original ' + V.data(t.prazoOriginal) + ' · reprogramado ' + (t.reprogramacoes || []).length + 'x</small>' : '') + '</div></div>' +
             '<div class="field"><span>Criada por</span><div>' + esc(V.nome(t.criadorId)) + ' · ' + V.dataHora(t.criadoEm) + '</div></div></div>' +
             (V.vencida(t) ? '<div class="notice bad">' + ic('alerta') + '<div><b>Data limite vencida há ' + (-V.diasAte(t.prazo)) + ' dia(s).</b> ' +
-              (V.podeJustificar(t) ? 'Como ' + (V.liderDaAcao(t) === V.eu.id ? '<b>líder do projeto</b>' : '<b>diretor</b>') + ', registre a <b>justificativa do atraso</b> e a <b>nova data limite</b> (ou a conclusão com justificativa) para liberar a ação.<div class="row" style="margin-top:10px"><button class="btn primary" data-justificar>' + ic('editar') + 'Justificar e definir nova data</button></div>'
-                : 'A ação fica bloqueada até <b>' + esc(V.nome(V.liderDaAcao(t))) + '</b> (líder do projeto) ou um diretor registrar a justificativa do atraso e a nova data limite.') + '</div></div>' :
+              (V.podeJustificar(t) ? 'Como <b>responsável pela ação</b>, registre a <b>justificativa do atraso</b> e a <b>nova data limite</b> (ou a conclusão com justificativa) para liberar a ação.<div class="row" style="margin-top:10px"><button class="btn primary" data-justificar>' + ic('editar') + 'Justificar e definir nova data</button></div>'
+                : 'A ação fica bloqueada até <b>' + esc(V.nome(t.responsavelId)) + '</b> (responsável) registrar a justificativa do atraso e a nova data limite.') +
+              (V.PARECER.pode(t) ? '<div class="row" style="margin-top:10px"><button class="btn gold" data-consid-atraso>' + ic('escudo') + 'Fazer consideração da Direção</button><small class="muted">vai por e-mail ao responsável e ao líder do projeto</small></div>' : '') + '</div></div>' :
             podeAt ? '<div class="card" style="box-shadow:none;background:var(--surface-2)"><h2 style="font-size:16px">' + ic('atualizar') + 'Atualizar andamento</h2><div class="grid g2">' +
               '<label class="field"><span>Status</span><select class="input" data-st' + (V.vencida(t) ? ' data-atrasada' : '') + '>' + V.opcoes(V.STATUS, t.status) + '</select></label>' +
-              '<label class="field"><span>Progresso: <b data-pv>' + (t.progresso || 0) + '%</b>' + (V.podeJustificar(t) ? ' <small class="muted">(você define, como líder)</small>' : ' <small class="muted">— definido pelo líder do projeto (' + esc(V.nome(V.liderDaAcao(t))) + ')</small>') + '</span><input type="range" min="0" max="100" step="5" value="' + (t.progresso || 0) + '" data-pg' + (V.podeJustificar(t) ? '' : ' disabled') + '></label></div>' +
+              '<label class="field"><span>Progresso: <b data-pv>' + (t.progresso || 0) + '%</b>' + (V.podeLiderar(t) ? ' <small class="muted">(você define, como líder)</small>' : ' <small class="muted">— definido pelo líder do projeto (' + esc(V.nome(V.liderDaAcao(t))) + ')</small>') + '</span><input type="range" min="0" max="100" step="5" value="' + (t.progresso || 0) + '" data-pg' + (V.podeLiderar(t) ? '' : ' disabled') + '></label></div>' +
               '<label class="field" style="margin-top:10px"><span>O que foi feito / próximos passos</span><textarea class="input" rows="3" data-txt placeholder="Descreva a atualização desta ação…"></textarea></label>' +
               '<div class="row end" style="margin-top:10px"><button class="btn primary" data-postar>' + ic('enviar') + 'Registrar atualização</button></div></div>' :
               '<div class="field"><span>Progresso</span>' + V.barra(t.progresso) + '</div>') + '</div>';
@@ -430,7 +431,7 @@
           return '<div class="w5h2">' + c.map(function (x) { return '<div class="field"><span><b>' + x[1] + '</b></span><div style="white-space:pre-wrap">' + (w[x[0]] ? esc(w[x[0]]) : '<span class="muted">—</span>') + '</div></div>'; }).join('') + '</div>' + (podeEd ? '<div class="row end" style="margin-top:12px"><button class="btn" data-editar2>' + ic('editar') + 'Editar 5W2H</button></div>' : '');
         }
         function itemTl(a) {
-          return '<div class="tl-item' + (a.cobranca ? ' cobranca' : '') + '">' + V.avatar(a.autorId, 'sm') + '<div class="tl-b"><div class="tl-h"><b>' + esc(V.nome(a.autorId)) + '</b><span>' + V.dataHora(a.em) + '</span>' + (a.progresso != null ? '<span class="badge">' + a.progresso + '%</span>' : '') + (a.cobranca ? '<span class="badge b-late">' + ic('sino', 'ic-sm') + 'cobrança</span>' : '') + (a.parecer && V.PARECER.lista(t).some(function (p) { return p.id === a.parecer; }) ? '<span class="badge b-gold">' + ic('escudo', 'ic-sm') + 'parecer da direção</span>' : '') + '</div><p>' + esc(a.texto) + '</p></div></div>';
+          return '<div class="tl-item' + (a.cobranca ? ' cobranca' : '') + '">' + V.avatar(a.autorId, 'sm') + '<div class="tl-b"><div class="tl-h"><b>' + esc(V.nome(a.autorId)) + '</b><span>' + V.dataHora(a.em) + '</span>' + (a.progresso != null ? '<span class="badge">' + a.progresso + '%</span>' : '') + (a.cobranca ? '<span class="badge b-late">' + ic('sino', 'ic-sm') + 'cobrança</span>' : '') + (a.parecer && V.PARECER.lista(t).some(function (p) { return p.id === a.parecer; }) ? '<span class="badge b-gold">' + ic('escudo', 'ic-sm') + 'consideração da Direção</span>' : '') + '</div><p>' + esc(a.texto) + '</p></div></div>';
         }
         function atual() { var l = (t.atualizacoes || []); return l.length ? '<div class="timeline">' + l.map(itemTl).join('') + '</div>' : '<div class="empty">' + ic('relogio') + 'Sem atualizações.</div>'; }
         function anexos() {
@@ -448,14 +449,15 @@
           var post = cont.querySelector('[data-postar]');
           if (post) post.onclick = function () {
             if (!post.dataset.lgpdOk && V.LGPD.temDadoPaciente(cont.querySelector('[data-txt]').value)) { V.LGPD.conferirTexto(cont.querySelector('[data-txt]').value).then(function (ok) { if (ok) { post.dataset.lgpdOk = '1'; post.click(); } }); return; }
-            var txt = cont.querySelector('[data-txt]').value.trim(), st = cont.querySelector('[data-st]').value, p = V.podeJustificar(t) ? +pg.value : (t.progresso || 0); // percentual: só o líder
+            var txt = cont.querySelector('[data-txt]').value.trim(), st = cont.querySelector('[data-st]').value, p = V.podeLiderar(t) ? +pg.value : (t.progresso || 0); // percentual: só o líder
             if (!txt && st === t.status && p === (t.progresso || 0)) { V.toast('Escreva a atualização.'); return; }
             var ant = t.status; t.status = st; t.progresso = st === 'concluida' ? 100 : p; if (st === 'concluida') t.concluidaEm = new Date().toISOString();
             t.atualizacoes.unshift({ id: V.uid(), autorId: V.eu.id, em: new Date().toISOString(), texto: txt || (ant !== st ? 'Status: ' + V.statusNome(ant) + ' → ' + V.statusNome(st) : 'Progresso atualizado.'), status: st, progresso: t.progresso });
             salvarTarefa(t, 'Atualização registrada'); V.toast('Atualização registrada.'); abaAtual = 'atual'; render();
           };
           var jb = cont.querySelector('[data-justificar]'); if (jb) jb.onclick = function () { V.justificarAtraso(t, {}, function () { abaAtual = 'resumo'; render(); }); };
-          if (abaAtual === 'parecer') V.PARECER.ligar(cont, t, function (acao) { salvarTarefa(t, acao); }, function () { var b = el.querySelector('[data-aba="parecer"]'); if (b) b.textContent = 'Parecer (' + V.PARECER.lista(t).length + ')'; render(); });
+          if (abaAtual === 'parecer') V.PARECER.ligar(cont, t, function (acao) { salvarTarefa(t, acao); }, function () { var b = el.querySelector('[data-aba="parecer"]'); if (b) b.textContent = 'Consideração da Direção (' + V.PARECER.lista(t).length + ')'; render(); });
+          var ca = cont.querySelector('[data-consid-atraso]'); if (ca) ca.onclick = function () { abaAtual = 'parecer'; render(); var x = cont.querySelector('[data-parecer]'); if (x) { x.value = 'Sobre o atraso de ' + (-V.diasAte(t.prazo)) + ' dia(s): '; x.focus(); } };
           var ed2 = cont.querySelector('[data-editar2]'); if (ed2) ed2.onclick = function () { fechar(); T.formTarefa({ id: t.id }); };
           var drop = cont.querySelector('[data-drop]');
           if (drop) {
@@ -480,6 +482,7 @@
         var ed = el.querySelector('[data-editar]'); if (ed) ed.onclick = function () { fechar(); T.formTarefa({ id: t.id }); };
         var ex = el.querySelector('[data-excluir]'); if (ex) ex.onclick = function () { V.confirmar('Excluir a ação "' + t.titulo + '"? Esta ação não pode ser desfeita.', 'Excluir').then(function (ok) { if (!ok) return; (t.anexos || []).forEach(function (a) { V.arq.apagar(a.id); }); V.S.tarefas = V.S.tarefas.filter(function (x) { return x.id !== t.id; }); V.salvar(); V.registrar('Ação excluída', t.titulo); fechar(); V.toast('Ação excluída.'); }); };
         var ghb = el.querySelector('[data-gh]'); if (ghb) ghb.onclick = function () { V.GITHUB.confirmarEnvio([t], function () { ghb.innerHTML = ic('projetos') + 'GitHub #' + esc(t.github.numero); }); };
+        var bc = el.querySelector('[data-consid]'); if (bc) bc.onclick = function () { abaAtual = 'parecer'; render(); var x = cont.querySelector('[data-parecer]'); if (x) x.focus(); };
         el.querySelector('[data-brief]').onclick = function () {
           V.janela({ titulo: 'Briefing da ação', corpo: '<p style="margin:0 0 6px">' + V.tagProjeto(t, true) + '</p><p style="margin:0">PDF com projeto, prazo, prioridade e 5W2H desta ação.</p>', rodape: '<button class="btn" data-b1>' + ic('baixar') + 'Baixar PDF</button><button class="btn primary" data-b2>' + ic('email') + 'Enviar ao responsável</button>',
             aoAbrir: function (m, f) { m.querySelector('[data-b1]').onclick = function () { f(); V.BRIEF.baixarAcao(t); }; m.querySelector('[data-b2]').onclick = function () { f(); V.BRIEF.manualAcao(t); }; } });

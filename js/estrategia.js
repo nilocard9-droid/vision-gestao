@@ -487,6 +487,25 @@
         };
       } });
   };
+  /* janela do eixo: objetivos e KPIs com farol, valor, meta e tendência */
+  ES.detalheEixo = function (id) {
+    var e = E(), ex = ES.eixo(id); if (!ex) return;
+    var obs = e.objetivos.filter(function (o) { return o.eixoId === id; }).sort(function (a, b) { return ES.PERSP.indexOf(persp(a.perspectiva)) - ES.PERSP.indexOf(persp(b.perspectiva)); });
+    var ks = e.kpis.filter(function (k) { return obs.some(function (o) { return o.id === k.objetivoId; }); }), fs = ks.map(ES.farol), q = function (c) { return fs.filter(function (f) { return f.cls === c; }).length; };
+    V.janela({ titulo: ex.nome, largo: true,
+      corpo: (ex.descricao ? '<p class="muted" style="margin-top:0">' + esc(ex.descricao) + '</p>' : '') +
+        '<div class="estr-eixo-res"><span>' + bola('ok') + q('ok') + ' no alvo</span><span>' + bola('warn') + q('warn') + ' em atenção</span><span>' + bola('bad') + q('bad') + ' fora da meta</span><span>' + bola('none') + q('none') + ' sem medição</span></div>' +
+        (obs.length ? obs.map(function (o) {
+          var kk = e.kpis.filter(function (k) { return k.objetivoId === o.id; });
+          return '<div class="estr-eixo-obj" style="--cor:' + esc(ex.cor) + '"><div class="row" style="gap:6px"><span class="badge" style="background:' + persp(o.perspectiva).cor + ';color:#fff">' + esc(persp(o.perspectiva).curto) + '</span><b>' + esc(o.nome) + '</b></div>' +
+            (kk.length ? '<div class="table-wrap"><table class="tb"><thead><tr><th></th><th>KPI</th><th>Setor · responsável</th><th>Último</th><th>Meta</th><th>Atingimento</th><th>Tendência</th></tr></thead><tbody>' + kk.map(function (k) {
+              var f = ES.farol(k);
+              return '<tr class="clicavel" data-k="' + k.id + '"><td>' + bola(f.cls, f.nome) + '</td><td><b>' + esc(k.nome) + '</b><div class="t-sub">' + esc(f.nome) + '</div></td><td><small>' + esc((ES.setor(k.setorId) || {}).nome || '—') + '<br><span class="muted">' + esc(V.nome(k.responsavelId)) + '</span></small></td><td class="num">' + (f.ultimo ? fmt(f.ultimo.valor, k.unidade) + '<div class="t-sub">' + esc(f.ultimo.periodo) + '</div>' : '—') + '</td><td class="num">' + fmt(num(k.meta), k.unidade) + '</td><td style="min-width:100px">' + (f.ating != null ? '<div class="progress"><i style="width:' + Math.min(100, f.ating) + '%;background:' + COR_FAROL[f.cls] + '"></i></div><small class="num">' + f.ating + '%</small>' : '—') + '</td><td>' + sparkline(k) + '</td></tr>';
+            }).join('') + '</tbody></table></div>' : '<small class="muted">Objetivo sem KPI.</small>') + '</div>';
+        }).join('') : '<div class="empty">Este eixo ainda não tem objetivos.</div>'),
+      rodape: '<a class="btn" href="#/estrategia?aba=kpis" data-f>' + ic('grafico') + 'KPIs por setor</a><a class="btn" href="#/estrategia?aba=fluxo&eixo=' + esc(id) + '" data-f>' + ic('lista') + 'Desdobramento do eixo</a>',
+      aoAbrir: function (el, fechar) { V.$$('[data-f]', el).forEach(function (a) { a.addEventListener('click', fechar); }); V.$$('[data-k]', el).forEach(function (tr) { tr.onclick = function () { fechar(); ES.detalheKpi(tr.dataset.k); }; }); } });
+  };
   ES.detalheKpi = function (id) {
     var k = ES.kpi(id); if (!k) return; var f = ES.farol(k), o = ES.objetivo(k.objetivoId), ps = ES.projetosDoKpi(k), acs = V.tarefasVisiveis().filter(function (t) { return ES.kpiDaAcao(t) === k; });
     V.janela({ titulo: k.nome, largo: true,
@@ -586,13 +605,14 @@
       '<h2 class="sec-title">' + ic('hierarquia') + 'Eixos estratégicos</h2>' + '<div class="estr-leg"><span class="estr-leg-t">Barra colorida = farol dos KPIs do eixo:</span>' + [['ok', 'no alvo (meta atingida)'], ['warn', 'atenção (até 10% da meta)'], ['bad', 'fora da meta'], ['none', 'sem medição']].map(function (x) { return '<span><i style="background:' + COR_FAROL[x[0]] + '"></i>' + x[1] + '</span>'; }).join('') + '<span class="estr-leg-t" style="margin-left:8px">Barra dourada = % concluído do projeto</span></div>' + '<div class="estr-eixos">' + e.eixos.map(function (ex) {
         var obs = e.objetivos.filter(function (o) { return o.eixoId === ex.id; }), ks = e.kpis.filter(function (k) { return obs.some(function (o) { return o.id === k.objetivoId; }); }), ps = V.projetosVisiveis().filter(function (p) { return ES.kpisDoProjeto(p).some(function (k) { return ks.indexOf(k) >= 0; }); });
         var ff = ks.map(ES.farol), barra = ['ok', 'warn', 'bad', 'none'].map(function (cl) { var q = ff.filter(function (f) { return f.cls === cl; }).length; return q ? '<i style="flex:' + q + ';background:' + COR_FAROL[cl] + '" title="' + q + ' KPI(s) ' + ({ ok: 'no alvo', warn: 'em atenção', bad: 'fora da meta', none: 'sem medição' })[cl] + '"></i>' : ''; }).join('');
-        return '<div class="card estr-eixo" style="--cor:' + esc(ex.cor) + '"><h3>' + esc(ex.nome) + '</h3>' + (ex.descricao ? '<p class="muted">' + esc(ex.descricao) + '</p>' : '') + '<div class="estr-nums"><span><b>' + obs.length + '</b> objetivos</span><span><b>' + ks.length + '</b> KPIs</span><span><b>' + ps.length + '</b> projetos</span></div><div class="estr-farolbar">' + barra + '</div>' +
-          (ps.length ? '<ul class="estr-projs">' + ps.map(function (p) { var pr = V.progressoProjeto(p.id); return '<li><span class="row" style="gap:6px"><a href="#/projetos/' + p.id + '">' + esc(p.nome) + '</a><span class="spacer"></span><small class="num muted">' + pr + '% concluído</small></span>' + V.barra(pr) + '</li>'; }).join('') + '</ul>' : '<small class="muted">Nenhum projeto ligado a este eixo.</small>') + '</div>';
+        return '<div class="card estr-eixo" data-eixo="' + ex.id + '" tabindex="0" role="button" title="Ver os KPIs deste eixo" style="--cor:' + esc(ex.cor) + '"><h3>' + esc(ex.nome) + '</h3>' + (ex.descricao ? '<p class="muted">' + esc(ex.descricao) + '</p>' : '') + '<div class="estr-nums"><span><b>' + obs.length + '</b> objetivos</span><span><b>' + ks.length + '</b> KPIs</span><span><b>' + ps.length + '</b> projetos</span></div><div class="estr-farolbar">' + barra + '</div>' +
+          (ps.length ? '<ul class="estr-projs">' + ps.map(function (p) { var pr = V.progressoProjeto(p.id); return '<li><span class="row" style="gap:6px"><a href="#/projetos/' + p.id + '">' + esc(p.nome) + '</a><span class="spacer"></span><small class="num muted">' + pr + '% concluído</small></span>' + V.barra(pr) + '</li>'; }).join('') + '</ul>' : '<small class="muted">Nenhum projeto ligado a este eixo.</small>') + '<span class="estr-eixo-ver">' + ic('grafico', 'ic-sm') + 'Ver os ' + ks.length + ' KPIs do eixo ›</span></div>';
       }).join('') + '</div>' +
       '<h2 class="sec-title">' + ic('alerta') + 'Pendências de alinhamento' + (ES.podeEditar() && (a.projSemKpi.length || a.acSem.length) ? '<span class="spacer"></span><button class="btn ai-btn sm" data-alinhar>' + ic('ia', 'ic-sm') + 'Alinhar com IA</button>' : '') + '</h2>' +
       '<div class="grid g2">' + pend('Objetivos sem KPI', a.objSemKpi.map(function (o) { return '<a href="#" data-fx-obj="' + o.id + '">' + esc(o.nome) + '</a>'; })) + pend('KPIs sem projeto (sem plano de ação)', a.kpiSemProj.map(function (k) { return '<a href="#" data-fx-kpi="' + k.id + '">' + esc(k.nome) + '</a>'; })) +
         pend('Projetos sem KPI', a.projSemKpi.map(function (p) { return '<a href="#/projetos/' + p.id + '">' + esc(p.nome) + '</a>'; })) + pend('Ações sem KPI', a.acSem.slice(0, 15).map(function (t) { return '<a href="#" data-tarefa="' + t.id + '">' + esc(t.titulo) + '</a>'; }).concat(a.acSem.length > 15 ? ['+ ' + (a.acSem.length - 15) + ' outras'] : [])) + '</div>';
     var al = c.querySelector('[data-alinhar]'); if (al) al.onclick = ES.alinharComIA;
+    V.$$('[data-eixo]', c).forEach(function (card) { var abre = function (ev) { if (ev.target.closest('a')) return; ES.detalheEixo(card.dataset.eixo); }; card.onclick = abre; card.onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abre(ev); } }; });
     var ip = c.querySelector('[data-imp-plano]'); if (ip) ip.onclick = ES.escolherImportacao;
     c.querySelector('[data-analise-plano]').onclick = ES.analisarPlano;
     c.querySelector('[data-projetos-plano]').onclick = ES.sugerirProjetos;
