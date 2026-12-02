@@ -667,8 +667,18 @@
       V.$$('[data-a]', main).forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.a === aba); });
       if (aba === 'membros' && V.MEMBROS) { V.MEMBROS.tela(c); return; }
       if (aba === 'org') {
-        var raizes = users.filter(function (u) { return !u.chefeId || users.indexOf(V.usuario(u.chefeId)) < 0; });
-        c.innerHTML = '<p class="page-intro">Hierarquia chefe → coordenados. Diretores veem toda a instituição; coordenadores e colaboradores veem apenas os projetos e ações em que estão inseridos.</p><div class="card"><div class="org">' + raizes.map(no).join('') + '</div></div>';
+        /* pessoas divididas por nível de acesso, em cartões (mesmo visual da escolha de nível no cadastro) */
+        var NIV = [['dir', 'Diretoria', 'Diretor (admin) e Diretor', function (u) { return u.papel === 'admin' || u.papel === 'gestor'; }, V.PAPEIS.gestor], ['coordenador', 'Coordenadores', 'Coordenador', function (u) { return u.papel === 'coordenador'; }, V.PAPEIS.coordenador], ['colaborador', 'Colaboradores', 'Colaborador', function (u) { return u.papel === 'colaborador'; }, V.PAPEIS.colaborador]];
+        var cartao = function (u) {
+          var nivel = u.papel === 'admin' ? 'Diretor (admin)' : V.PAPEIS[u.papel].nome;
+          return '<div class="niv-card" data-user="' + u.id + '" style="cursor:' + (podeCad ? 'pointer' : 'default') + '">' + V.avatar(u.id, 'sm') + '<b>' + esc(u.nome) + '</b><span class="niv-tag niv-t-' + u.papel + '">' + esc(nivel) + '</span></div>';
+        };
+        c.innerHTML = '<p class="page-intro">Equipe por nível de acesso. Diretores veem toda a instituição; coordenadores, os seus projetos e ações; colaboradores, as próprias ações.' + (podeCad ? ' Clique em uma pessoa para editar.' : '') + '</p>' +
+          NIV.map(function (n) {
+            var l = users.filter(n[3]).sort(function (x, y) { return (x.papel === 'admin' ? 0 : 1) - (y.papel === 'admin' ? 0 : 1) || x.nome.localeCompare(y.nome, 'pt-BR'); });
+            if (!l.length) return '';
+            return '<section class="niv-sec niv-' + n[0] + '"><div class="niv-cab"><span class="clr-n">N' + n[4].nivel + '</span><div><b>' + n[1] + '</b><small>' + esc(n[4].desc) + '</small></div><span class="badge">' + l.length + ' pessoa(s)</span></div><div class="niv-grid">' + l.map(cartao).join('') + '</div></section>';
+          }).join('');
       } else {
         c.innerHTML = '<div class="table-wrap"><table class="tb"><thead><tr><th>Pessoa</th><th>Nível de acesso</th><th>Setor</th><th>Chefe imediato</th><th>Abertas</th><th>Atrasadas</th></tr></thead><tbody>' + users.map(function (u) {
           var k = carga(u.id); return '<tr data-user="' + u.id + '"><td><div class="row" style="flex-wrap:nowrap">' + V.avatar(u.id, 'sm') + '<div><div class="t-title">' + esc(u.nome) + '</div><div class="t-sub">' + esc(u.cargo || '') + ' · ' + esc(u.email || 'sem e-mail') + '</div></div></div></td><td><span class="badge ' + (u.papel === 'admin' || u.papel === 'gestor' ? 'b-gold' : u.papel === 'coordenador' ? 'b-info' : '') + '">N' + V.PAPEIS[u.papel].nivel + ' · ' + esc(V.PAPEIS[u.papel].nome) + '</span></td><td>' + esc(u.setor || '—') + '</td><td>' + esc(V.nome(u.chefeId)) + '</td><td class="num">' + k.a + '</td><td class="num">' + (k.x ? '<span class="badge b-bad">' + k.x + '</span>' : '0') + '</td></tr>';

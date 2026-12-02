@@ -911,3 +911,16 @@ tr.clicavel { cursor: pointer; } tr.clicavel:hover td { background: var(--surfac
 .aprov-acoes { margin-top: 10px; } .aprov-acoes summary { cursor: pointer; font-weight: 600; display: flex; gap: 6px; align-items: center; } .aprov-acoes .table-wrap { margin-top: 8px; }
 .cp-bloco { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-left: 4px solid var(--ouro); border-radius: 10px; background: var(--surface-2); }
 .cp-bloco h3 { display: flex; gap: 6px; align-items: center; margin: 0 0 8px; font-size: 15px; } .cp-card .cp-bloco { margin-top: 0; border: 0; border-left: 4px solid var(--ouro); background: transparent; }
+
+/* equipe por nível */
+.niv-sec { margin-bottom: 18px; } .niv-cab { display: flex; align-items: center; gap: 12px; margin: 4px 0 10px; padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--ouro); }
+.niv-cab > div { flex: 1; } .niv-cab b { display: block; font-size: 16px; } .niv-cab small { color: var(--ink-3); font-size: 12.5px; }
+.niv-coordenador .niv-cab { border-left-color: #4F8FC0; } .niv-colaborador .niv-cab { border-left-color: #2F8A5F; }
+.niv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.niv-card { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); transition: border-color .15s, transform .12s; }
+.niv-card:hover { border-color: var(--ouro); transform: translateY(-1px); } .niv-card .who { flex: 1; min-width: 0; display: grid; gap: 2px; } .niv-card .who b { font-size: 14.5px; } .niv-card .who small { font-size: 12.5px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
+.niv-carga { display: grid; gap: 4px; justify-items: end; }
+
+.niv-card b { flex: 1; font-size: 14.5px; } .niv-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.niv-tag { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: color-mix(in srgb, var(--ouro) 22%, transparent); color: var(--ouro); white-space: nowrap; }
+.niv-t-coordenador { background: color-mix(in srgb, #4F8FC0 22%, transparent); color: #7FB2DA; } .niv-t-colaborador { background: color-mix(in srgb, #2F8A5F 22%, transparent); color: #5FBF8C; }
