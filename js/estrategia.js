@@ -361,6 +361,7 @@
         };
       } });
   }
+  ES.previa = previa;
   ES.importarExcel = function () {
     escolherArquivo('.xlsx,.xls,.ods', false, function (fs) { V.toast('Lendo a planilha…'); ES.lerExcel(fs[0]).then(function (raw) { previa(raw, 'planilha ' + fs[0].name); }).catch(function (er) { V.toast(er.message); }); });
   };

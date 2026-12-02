@@ -59,6 +59,7 @@
     ls.slice(h + 1).forEach(function (l) { var m = mesDe(l[cM]), g = FIN.grupoDe(l[cG]), c = String(l[cC] || '').trim(); if (!m || !g || !c) return; out.push({ mes: m, grupo: g, conta: c.slice(0, 80), centro: String(cCe >= 0 ? l[cCe] : '').trim().slice(0, 60) || 'Geral', orcado: num(l[cO]), realizado: num(l[cR]) }); });
     return { aba: alvo, linhas: out };
   };
+  FIN.aplicarLancamentos = function (r, n) { aplicarLancamentos(r, n); };
   function aplicarLancamentos(r, nomeArq) {
     var anos = r.linhas.map(function (l) { return l.mes.slice(0, 4); }).sort(), ano = +anos[anos.length - 1];
     V.janela({ titulo: 'Importar lançamentos', corpo: '<p>Aba <b>' + esc(r.aba) + '</b> de <b>' + esc(nomeArq) + '</b>: <b>' + r.linhas.length + '</b> lançamento(s), ' + FIN.reais(r.linhas.reduce(function (a, l) { return a + (l.grupo === 'receita' ? +l.realizado || 0 : 0); }, 0), true) + ' de receita realizada.</p>' +

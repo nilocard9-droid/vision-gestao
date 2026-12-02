@@ -102,6 +102,7 @@
     { id: 'estrategia', nome: 'Planejamento Estratégico', ic: 'alvo' }, { id: 'dashboard', nome: 'Dashboard', ic: 'olho' }, { id: 'financeiro', nome: 'Financeiro', ic: 'grafico', dir: true }, { id: 'painel', nome: 'Painel', ic: 'painel' }, { id: 'projetos', nome: 'Projetos', ic: 'projetos' }, { id: 'tarefas', nome: 'Ações', ic: 'tarefas' }, /* lista geral: visão do andamento */
     { id: 'reunioes', nome: 'Reuniões e ATAs', ic: 'reuniao' }, { id: 'cobrancas', nome: 'Cobranças', ic: 'sino', badge: true }, { id: 'equipe', nome: 'Equipe', ic: 'equipe' },
     { id: 'aprovacoes', nome: 'Validação', ic: 'escudo', aprov: true },
+    { id: 'estruturar', nome: 'Estruturar com IA', ic: 'raio', dir: true },
     { id: 'ia', nome: 'VISION IA', ic: 'ia', cls: 'nav-ia' }
   ];
   function navHtml() {
@@ -124,7 +125,7 @@
   }
   function atualizarNav() { V.$$('[data-rail], [data-drawer] .rail').forEach(function (r) { r.innerHTML = navHtml(); }); V.$$('[data-sair]').forEach(function (b) { b.onclick = sair; }); }
 
-  var TITULOS = { dashboard: ['Dashboard', 'A saúde da instituição em uma tela'], financeiro: ['Painel Financeiro', 'Receita, custos, resultado, orçado × realizado, DRE e planilhas — restrito à Diretoria'], estrategia: ['Planejamento Estratégico', 'Balanced Scorecard, KPIs por setor e desdobramento até as ações'], busca: ['Buscar ações', 'Filtre por urgência, situação, projeto, responsável e período'], aprovacoes: ['Validação de projetos', 'Projetos e ações aguardando a validação da direção'], painel: ['Painel', 'Indicadores e situação das ações'], tarefas: ['Ações', 'Acompanhamento, 5W2H e atualizações das ações'], projetos: ['Projetos', 'Chefes, coordenadores e andamento'],
+  var TITULOS = { estruturar: ['Estruturar com IA', 'Coloque seus arquivos: o VISION monta a estrutura e aponta o que falta completar'], dashboard: ['Dashboard', 'A saúde da instituição em uma tela'], financeiro: ['Painel Financeiro', 'Receita, custos, resultado, orçado × realizado, DRE e planilhas — restrito à Diretoria'], estrategia: ['Planejamento Estratégico', 'Balanced Scorecard, KPIs por setor e desdobramento até as ações'], busca: ['Buscar ações', 'Filtre por urgência, situação, projeto, responsável e período'], aprovacoes: ['Validação de projetos', 'Projetos e ações aguardando a validação da direção'], painel: ['Painel', 'Indicadores e situação das ações'], tarefas: ['Ações', 'Acompanhamento, 5W2H e atualizações das ações'], projetos: ['Projetos', 'Chefes, coordenadores e andamento'],
     reunioes: ['Reuniões e ATAs', 'Gravação, transcrição e ATA automática'], cobrancas: ['Cobranças', 'Prazos vencidos e ações sem atualização'], equipe: ['Equipe', 'Organograma e perfis de acesso'],
     ia: ['VISION IA', 'Análises, gráficos, planilhas, PDFs e fluxogramas'], config: ['Configurações', 'Instituição, IA, regras e backup'] };
 
