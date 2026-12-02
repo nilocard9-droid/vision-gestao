@@ -89,8 +89,43 @@
         ['E-mail automático', V.AUTO && V.AUTO.configurado() ? 'ok' : 'warn', V.AUTO && V.AUTO.configurado() ? (V.AUTO.usaSmtp() ? 'SMTP da instituição' : 'EmailJS') : 'não configurado'],
         ['Navegador', navigator.onLine ? 'ok' : 'bad', (navigator.onLine ? 'online' : 'offline') + ' · ' + (navigator.userAgent.match(/(Edg|Chrome|Firefox|Safari)\/[\d.]+/) || ['—'])[0]]
       ];
-      box.innerHTML = ultimos.map(function (x) { return linha(x[0], x[1], x[2]); }).join('');
+      /* botões de ação ao lado de cada teste: configurar e testar de verdade */
+      var acoes = {
+        'Servidor do VISION': r[0] ? [] : [['Como instalar o servidor', 'instalar']],
+        'E-mail automático': [['Configurar', '#/config/cobranca'], ['Enviar e-mail de teste', 'email']],
+        'Navegador': []
+      };
+      acoes['Provedor de IA (' + prov + ')'] = [['Configurar chave', '#/config/ia'], ['Testar a IA', 'ia']];
+      box.innerHTML = ultimos.map(function (x) {
+        var bs = (acoes[x[0]] || []).map(function (q) { return q[1].charAt(0) === '#' ? '<a class="btn sm" href="' + q[1] + '">' + ic('config', 'ic-sm') + q[0] + '</a>' : '<button class="btn sm primary" data-acao-ti="' + q[1] + '">' + ic(q[1] === 'instalar' ? 'olho' : 'atualizar', 'ic-sm') + q[0] + '</button>'; }).join('');
+        return linha(x[0], x[1], x[2]).replace(/<\/div>$/, bs ? '<span class="ti-teste-acoes">' + bs + '</span></div>' : '</div>');
+      }).join('');
+      V.$$('[data-acao-ti]', box).forEach(function (bt) { bt.onclick = function () { acaoTeste(bt, c); }; });
     });
+  }
+  function acaoTeste(bt, c) {
+    var q = bt.dataset.acaoTi, fim = function () { bt.disabled = false; };
+    if (q === 'instalar') {
+      V.janela({ titulo: 'Servidor do VISION', corpo: '<p style="margin-top:0">Sem servidor, os dados ficam só neste navegador. Para todos usarem os mesmos dados:</p><ol style="line-height:1.6"><li><b>Provisório (este computador):</b> abra <code>Abrir VISION na rede.cmd</code>, na pasta do projeto, e libere a porta 8443 no firewall (PowerShell como Administrador).</li><li><b>Oficial (servidor do hospital):</b> instale o Node.js 24 LTS e rode <code>servidor\\instalar.ps1</code> como Administrador, com o certificado .pfx do domínio interno. Ele cria o início automático, o backup das 02:00 e a regra de firewall da rede interna.</li></ol><p class="muted" style="font-size:13px">Depois da instalação, faça a configuração inicial pelo endereço que o instalador mostrar.</p>' });
+      return;
+    }
+    if (q === 'email') {
+      if (!(V.AUTO && V.AUTO.configurado())) { V.toast('Configure o envio primeiro.'); location.hash = '#/config/cobranca'; return; }
+      if (V.modoDemo) { V.toast('Na demonstração o envio de e-mail fica desligado.'); return; }
+      if (!V.eu.email) { V.toast('Cadastre o seu e-mail em Meu perfil para receber o teste.'); return; }
+      bt.disabled = true; V.toast('Enviando teste para ' + V.eu.email + '…');
+      V.AUTO.enviar({ tipo: 'teste', para: [V.eu.email], assunto: '[VISION] Teste de e-mail (TI)', corpo: 'Olá,\n\nEste é um teste de envio automático feito pela área de TI do VISION em ' + V.dataHora(new Date().toISOString()) + '.\nSe você recebeu, o envio está funcionando.\n\n— VISION' })
+        .then(function () { V.toast('E-mail de teste enviado. Confira a caixa de entrada (e o spam).'); }, function (e) { V.toast('Falhou: ' + e.message); })
+        .then(function () { fim(); testar(c); });
+      return;
+    }
+    if (q === 'ia') {
+      if (!(V.IA && V.IA.pronta())) { V.toast('Cadastre a chave de IA primeiro.'); location.hash = '#/config/ia'; return; }
+      bt.disabled = true; V.toast('Testando a IA…'); var t0 = Date.now();
+      V.IA.conversar({ sistema: 'Teste de conexão. Responda apenas: OK.', mensagens: [{ papel: 'user', partes: [{ tipo: 'texto', texto: 'Responda apenas OK.' }] }] })
+        .then(function (r) { V.toast('IA respondeu em ' + ((Date.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' s: ' + String(r || '').slice(0, 40)); }, function (e) { V.toast('A IA não respondeu: ' + e.message); })
+        .then(fim);
+    }
   }
   function diagnostico() {
     var j = { app: 'VISION', versao: versao(), em: new Date().toISOString(), modo: V.SRV && V.SRV.ativo ? 'servidor' : V.modoDemo ? 'demonstracao' : 'local', https: location.protocol === 'https:', navegador: navigator.userAgent,
