@@ -383,7 +383,7 @@
     var agora = new Date().toISOString(), prazo = /^\d{4}-\d{2}-\d{2}$/.test(a.prazo || '') ? a.prazo : V.iso(new Date(Date.now() + 14 * 864e5));
     if (prazo < V.iso()) prazo = V.iso(new Date(Date.now() + 14 * 864e5)); // IA às vezes sugere data já passada: nunca nasce atrasada
     var t = { id: V.uid(), titulo: a.titulo || a.what || 'Ação', descricao: a.descricao || '', projetoId: projetoId || '', responsavelId: V.usuario(a.responsavelId) ? a.responsavelId : V.eu.id, criadorId: V.eu.id,
-      prioridade: ['critica', 'alta', 'media', 'baixa'].indexOf(a.prioridade) >= 0 ? a.prioridade : 'media', inicio: V.iso(), prazo: prazo, status: 'afazer', progresso: 0, criadoEm: agora, origem: origem,
+      prioridade: ['critica', 'alta', 'media', 'baixa'].indexOf(a.prioridade) >= 0 ? a.prioridade : 'media', inicio: V.iso(), prazo: prazo, status: 'afazer', progresso: 0, criadoEm: agora, origem: origem, kpiId: V.ESTR && V.ESTR.kpi(a.kpiId) ? a.kpiId : '',
       w5h2: { what: a.what || a.titulo || '', why: a.why || '', where: a.where || '', when: a.when || '', who: a.who || '', how: a.how || '', howMuch: a.howMuch || '' },
       atualizacoes: [{ id: V.uid(), autorId: V.eu.id, em: agora, texto: 'Ação criada ' + (origem === 'ia' ? 'pelo plano de ação com IA' : origem && origem.indexOf('reuniao') === 0 ? 'a partir da ATA de reunião' : '') + '.', status: 'afazer', progresso: 0 }], anexos: [], cobrancas: [] };
     var esp = V.APROV.marcar('tarefa', t); V.S.tarefas.push(t); salvarTarefa(t, 'Ação criada');

@@ -70,7 +70,7 @@
       finHtml + (eu.papel !== 'colaborador' ? '<div class="card s' + (finHtml ? 6 : 12) + '"><h2>' + ic('equipe') + 'Ações por área</h2>' + areaHtml + '</div>' : '') + '</div>');
     V.$$('[data-k]', main).forEach(function (b) { b.onclick = function () { V.ESTR.detalheKpi(b.dataset.k); }; });
     main.querySelector('[data-xl]').onclick = function () { V.toast('Montando o Excel…'); DB.excel(n); };
-    main.querySelector('[data-resumo]').onclick = function () { V.assistenteCom('Faça o resumo executivo do Dashboard em até 6 linhas: o que está bom, o que piorou, os 3 pontos que pedem decisão agora (com nome do projeto, KPI ou área) e uma recomendação. Use só os dados do VISION: ' + resumoTexto(n), [], 'status-report'); };
+    main.querySelector('[data-resumo]').onclick = function () { V.assistenteCom('Faça o resumo executivo do Dashboard em até 6 linhas: o que está bom, o que piorou, os 3 pontos que pedem decisão agora (com nome do projeto, KPI ou área) e uma recomendação. Use só os dados do VISION: ' + resumoTexto(n), [], 'gh-anthropics-knowledge-work-plugins-operations-skills-status-report'); };
     X.saida(main.querySelector('.db-acoes'), function () { return { titulo: 'Dashboard — ' + (V.S.org.nome || 'VISION'), subtitulo: nivel + ' · ' + V.data(V.iso()), html: relatorio(n) }; });
   };
   function resumoTexto(n) {

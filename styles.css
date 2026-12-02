@@ -897,3 +897,6 @@ tr.clicavel { cursor: pointer; } tr.clicavel:hover td { background: var(--surfac
 
 .estr-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 12.5px; color: var(--ink-2); margin: -4px 0 12px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 10px; }
 .estr-leg i { display: inline-block; width: 22px; height: 8px; border-radius: 6px; margin-right: 6px; vertical-align: 1px; } .estr-leg-t { font-weight: 700; color: var(--ink); }
+
+.estr-hero-acoes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; margin-top: 4px; border-top: 1px solid var(--line); }
+.est-escolha { text-align: left; font: inherit; color: var(--ink); cursor: pointer; } .est-escolha:hover { border-color: var(--ouro); } .est-escolha svg { color: var(--ouro); }
