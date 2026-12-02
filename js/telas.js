@@ -12,7 +12,7 @@
   }
   V.progressoProjeto = progressoProjeto;
   function responsaveisPossiveis(projetoId) {
-    if (V.ehGestor()) return V.S.usuarios.filter(function (u) { return u.ativo !== false; });
+    if (V.podeAdministrar()) return V.S.usuarios.filter(function (u) { return u.ativo !== false; });
     var ids = [V.eu.id].concat(V.subordinados(V.eu.id)), p = V.projeto(projetoId); // liderados + pessoas do projeto
     if (p) ids = ids.concat([p.chefeId], p.coordenadores || [], p.membros || []);
     return V.S.usuarios.filter(function (u) { return u.ativo !== false && ids.indexOf(u.id) >= 0; });
@@ -653,7 +653,7 @@
 
   /* ================= EQUIPE ================= */
   T.equipe = function (main, params) {
-    var users = V.usuariosVisiveis(), podeCad = V.ehGestor(), aba = (params && params.aba) || 'org';
+    var users = V.usuariosVisiveis(), podeCad = V.podeAdministrar(), aba = (params && params.aba) || 'org';
     main.insertAdjacentHTML('beforeend', '<div class="row" style="margin-bottom:14px"><div class="seg"><button data-a="org"' + (aba === 'org' ? ' aria-pressed="true"' : '') + '>' + ic('hierarquia', 'ic-sm') + 'Organograma</button><button data-a="pessoas"' + (aba === 'pessoas' ? ' aria-pressed="true"' : '') + '>' + ic('equipe', 'ic-sm') + 'Pessoas</button>' + (podeCad ? '<button data-a="membros"' + (aba === 'membros' ? ' aria-pressed="true"' : '') + '>' + ic('email', 'ic-sm') + 'Membros e convites</button>' : '') + '</div><span class="spacer"></span>' +
       (podeCad ? '<button class="btn primary" data-novo>' + ic('mais') + 'Novo usuário</button>' : '') + '</div><div data-c></div>');
     var c = main.querySelector('[data-c]');
@@ -668,9 +668,9 @@
       if (aba === 'membros' && V.MEMBROS) { V.MEMBROS.tela(c); return; }
       if (aba === 'org') {
         /* pessoas divididas por nível de acesso, em cartões (mesmo visual da escolha de nível no cadastro) */
-        var NIV = [['dir', 'Diretoria', 'Diretor (admin) e Diretor', function (u) { return u.papel === 'admin' || u.papel === 'gestor'; }, V.PAPEIS.gestor], ['coordenador', 'Coordenadores', 'Coordenador', function (u) { return u.papel === 'coordenador'; }, V.PAPEIS.coordenador], ['colaborador', 'Colaboradores', 'Colaborador', function (u) { return u.papel === 'colaborador'; }, V.PAPEIS.colaborador]];
+        var NIV = [['ti', 'TI — administração do sistema', 'TI', function (u) { return u.papel === 'admin'; }, V.PAPEIS.admin], ['dir', 'Diretoria', 'Diretor', function (u) { return u.papel === 'gestor'; }, V.PAPEIS.gestor], ['coordenador', 'Coordenadores', 'Coordenador', function (u) { return u.papel === 'coordenador'; }, V.PAPEIS.coordenador], ['colaborador', 'Colaboradores', 'Colaborador', function (u) { return u.papel === 'colaborador'; }, V.PAPEIS.colaborador]];
         var cartao = function (u) {
-          var nivel = u.papel === 'admin' ? 'Diretor (admin)' : V.PAPEIS[u.papel].nome;
+          var nivel = u.papel === 'admin' ? 'TI' : V.PAPEIS[u.papel].nome;
           return '<div class="niv-card" data-user="' + u.id + '" style="cursor:' + (podeCad ? 'pointer' : 'default') + '">' + V.avatar(u.id, 'sm') + '<b>' + esc(u.nome) + '</b><span class="niv-tag niv-t-' + u.papel + '">' + esc(nivel) + '</span></div>';
         };
         c.innerHTML = '<p class="page-intro">Equipe por nível de acesso. Diretores veem toda a instituição; coordenadores, os seus projetos e ações; colaboradores, as próprias ações.' + (podeCad ? ' Clique em uma pessoa para editar.' : '') + '</p>' +

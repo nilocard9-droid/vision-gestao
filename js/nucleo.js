@@ -179,14 +179,14 @@
 
   /* ---------- papéis e permissões ---------- */
   V.PAPEIS = {
-    admin: { nivel: 4, nome: 'Diretor (admin)', desc: 'Diretor com administração do sistema: tudo o que o Diretor faz, mais cadastros de pessoas, chaves de IA, backup e auditoria' },
+    admin: { nivel: 4, nome: 'TI (administrador do sistema)', desc: 'Configurações, cadastros de pessoas, chave de IA, e-mail, integrações, backup e auditoria; não acessa projetos, ações nem o financeiro de outras pessoas' },
     gestor: { nivel: 3, nome: 'Diretor', desc: 'Acesso a tudo de todos; cria projetos sem validação; valida os projetos dos coordenadores; faz consideração nas ações' },
     coordenador: { nivel: 2, nome: 'Coordenador', desc: 'Acesso só aos seus projetos e ações; cria projetos que aguardam a validação da direção' },
     colaborador: { nivel: 1, nome: 'Colaborador', desc: 'Acesso às suas ações e aos projetos em que participa; não cria projetos' }
   };
   /* limite de atuação de cada nível (o servidor aplica as mesmas regras) */
   V.LIMITES = {
-    admin: { ve: ['Tudo de todos: projetos, ações, reuniões, Planejamento Estratégico e Painel Financeiro'], faz: ['Tudo o que o Diretor faz', 'Cadastra pessoas e define o nível de acesso', 'Configura IA, e-mails, backup e auditoria'], nao: ['Não altera o próprio nível'] },
+    admin: { ve: ['Configurações, cadastro de pessoas e registro de auditoria', 'Só os projetos e ações em que estiver como responsável ou participante'], faz: ['Cadastra pessoas e define o nível de acesso', 'Configura chave de IA, e-mail (SMTP), integrações, LGPD e backup', 'Instala e mantém o servidor'], nao: ['Não vê projetos, ações nem o Painel Financeiro de outras pessoas', 'Não valida projetos nem faz consideração da Direção', 'Não altera o próprio nível'] },
     gestor: { ve: ['Tudo de todos: projetos, ações, reuniões, Planejamento Estratégico e Painel Financeiro'], faz: ['Cria projetos sem precisar de validação', 'Valida (dá o selo) nos projetos dos coordenadores', 'Faz consideração nas ações dos outros: vai por e-mail ao responsável e ao líder do projeto', 'Edita o Planejamento Estratégico e o financeiro'], nao: ['Não altera cadastros de administradores'] },
     coordenador: { ve: ['Só os projetos em que está (chefe, coordenador ou participante) e as ações deles', 'O Planejamento Estratégico (leitura)'], faz: ['Cria projetos — ficam aguardando o selo da Direção', 'Cria e cobra ações dos seus projetos e da sua equipe', 'Lança medição dos KPIs pelos quais responde', 'Justifica o atraso das ações pelas quais responde'], nao: ['Não vê projetos de outras áreas', 'Não vê o Painel Financeiro', 'Não faz consideração da Direção'] },
     colaborador: { ve: ['Só as próprias ações e os projetos de que participa'], faz: ['Atualiza o andamento e anexa evidências nas suas ações', 'Justifica o atraso das suas ações e define a nova data'], nao: ['Não cria projetos', 'Não vê ações de outras pessoas', 'Não vê o Painel Financeiro'] }
@@ -211,7 +211,8 @@
   V.projeto = function (id) { return V.S.projetos.find(function (p) { return p.id === id; }); };
   V.tarefa = function (id) { return V.S.tarefas.find(function (t) { return t.id === id; }); };
   V.nome = function (id) { var u = V.usuario(id); return u ? u.nome : '—'; };
-  V.ehGestor = function (u) { u = u || V.eu; return !!u && (u.papel === 'admin' || u.papel === 'gestor'); };
+  V.ehGestor = function (u) { u = u || V.eu; return !!u && u.papel === 'gestor'; }; // Diretor: gestão (projetos, ações, financeiro, validação)
+  V.podeAdministrar = function (u) { u = u || V.eu; return !!u && (u.papel === 'gestor' || u.papel === 'admin'); }; // Diretor ou TI: cadastros e configurações
   V.ehAdmin = function (u) { u = u || V.eu; return !!u && u.papel === 'admin'; };
   /* subordinados diretos e indiretos (chefe → coordenados) */
   V.subordinados = function (id) {
@@ -253,7 +254,7 @@
   V.podeAtualizarTarefa = function (t) { return V.podeEditarTarefa(t) || t.responsavelId === V.eu.id || (t.corresponsaveis || []).indexOf(V.eu.id) >= 0; };
   V.podeCriarTarefa = function () { return !!V.eu; };
   V.usuariosVisiveis = function () {
-    if (V.ehGestor()) return V.S.usuarios.filter(function (u) { return u.ativo !== false; });
+    if (V.podeAdministrar()) return V.S.usuarios.filter(function (u) { return u.ativo !== false; });
     var ids = [V.eu.id]; if (V.eu.chefeId) ids.push(V.eu.chefeId);
     V.projetosVisiveis().forEach(function (p) { ids = ids.concat([p.chefeId], p.coordenadores || [], p.membros || []); });
     V.tarefasVisiveis().forEach(function (t) { ids.push(t.responsavelId); });

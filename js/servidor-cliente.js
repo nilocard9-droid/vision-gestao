@@ -106,7 +106,7 @@
       (V.S[c] || []).forEach(function (d) { var k = c + '|' + d.id, j = JSON.stringify(d); vistos[k] = 1; if (SRV.snap[k] !== j) out.push({ col: c, id: d.id, dados: d }); });
     });
     Object.keys(SRV.snap).forEach(function (k) { var p = k.split('|'); if (COLS.indexOf(p[0]) >= 0 && !vistos[k]) out.push({ col: p[0], id: p[1], dados: null }); });
-    UNICOS.forEach(function (c) { if (!(V.ehAdmin() || (c === 'config' && V.ehGestor()))) return; var j = JSON.stringify(V.S[c] || {}); if (SRV.snap[c + '|principal'] !== j) out.push({ col: c, id: 'principal', dados: V.S[c] }); });
+    UNICOS.forEach(function (c) { if (!(V.ehAdmin() || c === 'config')) return; /* config: o servidor só aceita o que cada nível pode mudar */ var j = JSON.stringify(V.S[c] || {}); if (SRV.snap[c + '|principal'] !== j) out.push({ col: c, id: 'principal', dados: V.S[c] }); });
     return out;
   }
   function enviar() {

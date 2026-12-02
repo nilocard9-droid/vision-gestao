@@ -20,7 +20,7 @@
   /* a chave pessoal de um diretor passa a ser a chave de todos. Se já houver outra chave de todos, trocar pede a senha */
   IA.compartilhar = function () {
     var p = V.eu.provedor, minha = p && (V.eu.chaves || {})[p];
-    if (!V.ehGestor() || !minha) return Promise.resolve(false);
+    if (!V.podeAdministrar() || !minha) return Promise.resolve(false);
     var novas = { anthropic: '', openai: '', gemini: '' }; novas[p] = minha;
     var troca = IA.perdeChave(cfg().chaves, novas);
     return (troca ? IA.pedirSenhaChave('Já existe uma chave para todos. Digite a senha para trocá-la pela sua.') : Promise.resolve(true)).then(function (ok) {
@@ -80,7 +80,7 @@
   IA.pronta = function () { return !!IA.chave() && !(V.LGPD && V.LGPD.cfg().iaPermitida === false); };
   IA.exigir = function () {
     if (IA.pronta()) return true;
-    V.janela({ titulo: 'Configure a IA', corpo: '<div class="notice">' + V.ic('chave') + '<div>' + (V.ehGestor() ? 'Cadastre a chave de IA em <b>Configurações › Inteligência Artificial</b>. Uma única chave serve para todos os usuários.' : 'A instituição ainda não cadastrou a chave de IA. Peça a um gestor: uma única chave serve para todos.') + '</div></div>',
+    V.janela({ titulo: 'Configure a IA', corpo: '<div class="notice">' + V.ic('chave') + '<div>' + (V.podeAdministrar() ? 'Cadastre a chave de IA em <b>Configurações › Inteligência Artificial</b>. Uma única chave serve para todos os usuários.' : 'A instituição ainda não cadastrou a chave de IA. Peça a um gestor: uma única chave serve para todos.') + '</div></div>',
       rodape: '<a class="btn primary" href="#/config/ia" data-fechar-ir>Abrir configurações</a>', aoAbrir: function (el, f) { el.querySelector('[data-fechar-ir]').onclick = f; } });
     return false;
   };
@@ -192,7 +192,7 @@
   }
   function trocarModeloGemini(novo) {
     if (V.eu && V.eu.modelos && V.eu.modelos.gemini) V.eu.modelos.gemini = novo;
-    if (cfg().modelos && cfg().modelos.gemini && (V.ehGestor && V.ehGestor())) cfg().modelos.gemini = novo;
+    if (cfg().modelos && cfg().modelos.gemini && (V.podeAdministrar && V.podeAdministrar())) cfg().modelos.gemini = novo;
     if (IA.PROVEDORES.gemini.modelos.indexOf(novo) < 0) IA.PROVEDORES.gemini.modelos.unshift(novo);
     try { V.salvar(); } catch (e) { /* ok */ }
   }

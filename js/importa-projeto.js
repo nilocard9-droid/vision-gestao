@@ -228,7 +228,7 @@
   I.gravar = function (r, pess, op, aoEtapa) {
     var agora = new Date().toISOString(), lote = V.uid(), res = { projetos: [], acoes: 0, pessoas: 0, docs: 0, erros: [], puladas: 0, lote: lote };
     var uid = function (nome) { var x = pess.mapa[norm(nome)]; return x && x.uid && V.usuario(x.uid) ? x.uid : ''; };
-    if (V.ehGestor()) pess.ordem.forEach(function (k) { var x = pess.mapa[k]; if (x.uid !== '+') return; var u = { id: V.uid(), nome: x.nome, email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.email) ? x.email : '', telefone: x.telefone, cargo: x.cargo, setor: x.setor, papel: 'colaborador', chefeId: V.eu.id, cor: V.cores[V.S.usuarios.length % V.cores.length], ativo: true, criadoEm: agora, origem: 'importacao', convite: { status: 'pendente' }, importacaoId: lote }; V.S.usuarios.push(u); x.uid = u.id; res.pessoas++; });
+    if (V.podeAdministrar()) pess.ordem.forEach(function (k) { var x = pess.mapa[k]; if (x.uid !== '+') return; var u = { id: V.uid(), nome: x.nome, email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.email) ? x.email : '', telefone: x.telefone, cargo: x.cargo, setor: x.setor, papel: 'colaborador', chefeId: V.eu.id, cor: V.cores[V.S.usuarios.length % V.cores.length], ativo: true, criadoEm: agora, origem: 'importacao', convite: { status: 'pendente' }, importacaoId: lote }; V.S.usuarios.push(u); x.uid = u.id; res.pessoas++; });
     var destinos = [];
     r.projetos.forEach(function (p, pi) {
       if (p.usar === false) return;

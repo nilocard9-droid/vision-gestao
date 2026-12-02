@@ -18,7 +18,7 @@
   function telaPrimeiroAcesso() {
     app.innerHTML = '<div class="login intro"><div class="inst-corner">' + botaoTema() + '</div><div class="login-card" style="width:min(100%,520px)">' + seloVision() +
       '<p class="login-sub">Gestão estratégica com inteligência artificial</p>' +
-      '<form class="card login-form" data-f><h2 style="margin:0">Configuração inicial</h2><p class="muted" style="margin:0">Cadastre a instituição e o administrador. Depois você cria diretores, coordenadores e colaboradores.</p>' +
+      '<form class="card login-form" data-f><h2 style="margin:0">Configuração inicial</h2><p class="muted" style="margin:0">Cadastre a instituição e o responsável de TI (administrador do sistema). Depois, em Equipe, cadastre os Diretores, coordenadores e colaboradores.</p>' +
       '<label class="field"><span>Instituição / empresa gerida</span><input class="input" name="org" value="Hospital São Francisco" required></label>' +
       '<div class="grid g2"><label class="field"><span>Seu nome</span><input class="input" name="nome" required></label><label class="field"><span>Cargo</span><input class="input" name="cargo" placeholder="Diretor(a) / Gestor(a)"></label></div>' +
       '<div class="grid g2"><label class="field"><span>E-mail</span><input class="input" type="email" name="email"></label><label class="field"><span>Senha (mín. 8, letras e números)</span><input class="input" type="password" name="senha" autocomplete="new-password" required></label></div>' +
@@ -221,7 +221,7 @@
   /* ================= configurações ================= */
   /* central de e-mails automáticos (Configurações › E-mails e cobranças) */
   function centralEmails() {
-    var A = V.AUTO, reg = ((V.S.config.envio || {}).registro || []), desde = Date.now() - 30 * 864e5, ger = V.ehGestor();
+    var A = V.AUTO, reg = ((V.S.config.envio || {}).registro || []), desde = Date.now() - 30 * 864e5, ger = V.podeAdministrar();
     var conta = function (t) { return reg.filter(function (r) { return r.tipo === t && r.ok && new Date(r.em).getTime() >= desde; }).length; };
     var status = !A.configurado() ? '<span class="badge b-bad">envio não configurado</span>' : V.modoDemo ? '<span class="badge b-warn">desligado neste ambiente</span>' : '<span class="badge b-ok">ativo · ' + (A.usaSmtp() ? 'SMTP da instituição' : 'EmailJS') + '</span>';
     return '<div class="card s12" data-central><h2>' + ic('email') + 'Central de e-mails automáticos <span class="spacer"></span>' + status + '</h2><p class="muted" style="margin-top:0">O que o VISION envia sozinho, quando e para quem. Desligue o que não quiser; o registro mostra cada envio.</p>' +
@@ -243,7 +243,7 @@
     var c = main.querySelector('[data-c]');
     if (aba === 'ia') {
       var chaveOrg = IA.mascara(ia.chaves[ia.provedor]), chaveEu = IA.mascara((V.eu.chaves || {})[V.eu.provedor]);
-      var gestorIA = V.ehGestor(), nomeProv = function (k) { return k ? prov[k].nome : ''; };
+      var gestorIA = V.podeAdministrar(), nomeProv = function (k) { return k ? prov[k].nome : ''; };
       c.innerHTML = '<div class="dash"><div class="card s7"><h2>' + ic('chave') + 'Chave de IA</h2>' +
         '<p class="muted" style="margin-top:0">Cole <b>uma única chave</b>. O VISION reconhece sozinho de qual IA ela é (Claude, ChatGPT ou Gemini) e usa essa IA em todo o app: análises, ações, projetos, relatórios, ATAs e transcrição.</p>' +
         '<div class="grid">' +
@@ -342,7 +342,7 @@
       if (V.VOZ_UI) V.VOZ_UI.perfil(c);
       if (V.MEMORIA) V.MEMORIA.perfil(c);
     } else if (aba === 'cobranca') {
-      var cb = V.S.config.cobranca, pode = V.ehGestor();
+      var cb = V.S.config.cobranca, pode = V.podeAdministrar();
       c.innerHTML = '<div class="card" style="max-width:640px"><h2>' + ic('sino') + 'Regras de cobrança</h2><div class="grid g2"><label class="field"><span>Cobrar se sem atualização há (dias)</span><input class="input" type="number" min="1" name="dias" value="' + cb.diasSemAtualizacao + '"' + (pode ? '' : ' disabled') + '></label>' +
         '<label class="field"><span>Avisar quando faltar (dias) para o prazo</span><input class="input" type="number" min="0" name="antes" value="' + cb.avisoDiasAntes + '"' + (pode ? '' : ' disabled') + '></label></div>' +
         '<label class="field" style="margin-top:12px"><span>Assinatura dos e-mails</span><textarea class="input" name="ass" rows="3" placeholder="Nome&#10;Cargo&#10;Instituição">' + esc(cb.assinatura || '') + '</textarea></label>' +
@@ -558,20 +558,20 @@
   function sairDemo() { try { if (V.PUBLICO) sessionStorage.setItem('vision-fora-demo', '1'); sessionStorage.removeItem('vision-modo'); sessionStorage.removeItem(SESSAO); } catch (e) { /* ok */ } location.hash = ''; location.reload(); }
   V.sairDemo = sairDemo;
 
-  var DEMO_VERSAO = 10; // muda quando a demonstração muda: a base de demonstração é recriada
+  var DEMO_VERSAO = 11; // muda quando a demonstração muda: a base de demonstração é recriada
   var demoReal = null;
   /* (conteúdo interno removido) */
   function demoPadrao() {
     V.S = V.estadoVazio(); V.S.org.nome = 'Hospital São Francisco'; V.S.demo = true;
     var mk = function (nome, papel, cargo, setor, chefe, email) { return { id: V.uid(), nome: nome, papel: papel, cargo: cargo, setor: setor, chefeId: chefe || '', email: email, ativo: true, criadoEm: new Date().toISOString() }; };
-    var dir = mk('Ricardo Almeida', 'admin', 'Diretor Geral', 'Diretoria', '', 'diretoria@exemplo.com');
+    var dir = mk('Ricardo Almeida', 'gestor', 'Diretor Geral', 'Diretoria', '', 'diretoria@exemplo.com');
     var ges = mk('Helena Martins', 'gestor', 'Diretora de Qualidade e Assistência', 'Diretoria', dir.id, 'qualidade@exemplo.com');
     var c1 = mk('Rafael Souza', 'coordenador', 'Coordenador do Pronto-Socorro', 'Assistencial', dir.id, 'ps@exemplo.com');
     var c2 = mk('Marina Lopes', 'coordenador', 'Coordenadora de Enfermagem', 'Assistencial', ges.id, 'enfermagem@exemplo.com');
     var c3 = mk('Paulo Henrique', 'coordenador', 'Coordenador Administrativo', 'Administrativo', dir.id, 'adm@exemplo.com');
     var a1 = mk('Juliana Freitas', 'colaborador', 'Enfermeira assistencial', 'Assistencial', c2.id, 'juliana@exemplo.com');
     var a2 = mk('Carlos Mendes', 'colaborador', 'Médico plantonista', 'Assistencial', c1.id, 'carlos@exemplo.com');
-    var a3 = mk('Beatriz Ramos', 'colaborador', 'Analista de TI', 'TI', c3.id, 'ti@exemplo.com');
+    var a3 = mk('Beatriz Ramos', 'admin', 'Analista de TI', 'TI', c3.id, 'ti@exemplo.com');
     var a4 = mk('Tiago Alves', 'colaborador', 'Farmacêutico', 'Assistencial', c2.id, 'farmacia@exemplo.com');
     var us = [dir, ges, c1, c2, c3, a1, a2, a3, a4];
     us.forEach(function (u, i) { u.cor = V.cores[i % V.cores.length]; });

@@ -924,3 +924,5 @@ tr.clicavel { cursor: pointer; } tr.clicavel:hover td { background: var(--surfac
 .niv-card b { flex: 1; font-size: 14.5px; } .niv-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .niv-tag { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: color-mix(in srgb, var(--ouro) 22%, transparent); color: var(--ouro); white-space: nowrap; }
 .niv-t-coordenador { background: color-mix(in srgb, #4F8FC0 22%, transparent); color: #7FB2DA; } .niv-t-colaborador { background: color-mix(in srgb, #2F8A5F 22%, transparent); color: #5FBF8C; }
+
+.niv-t-admin { background: color-mix(in srgb, #8A99A6 25%, transparent); color: #B9C7D3; } .niv-ti .niv-cab { border-left-color: #8A99A6; }
