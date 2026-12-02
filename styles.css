@@ -926,3 +926,9 @@ tr.clicavel { cursor: pointer; } tr.clicavel:hover td { background: var(--surfac
 .niv-t-coordenador { background: color-mix(in srgb, #4F8FC0 22%, transparent); color: #7FB2DA; } .niv-t-colaborador { background: color-mix(in srgb, #2F8A5F 22%, transparent); color: #5FBF8C; }
 
 .niv-t-admin { background: color-mix(in srgb, #8A99A6 25%, transparent); color: #B9C7D3; } .niv-ti .niv-cab { border-left-color: #8A99A6; }
+
+/* marca do hospital (metalizada) + VISION — Gestão Empresarial */
+.selo-hsf { width: min(62vw, 230px); }
+.marca-sub { text-align: center; margin: 10px 0 2px; font-size: 15px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
+.marca-sub b { color: var(--ouro); letter-spacing: .18em; }
+.rail-brand { width: 120px; } .rail-title b { color: var(--ouro); letter-spacing: .12em; }

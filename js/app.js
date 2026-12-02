@@ -6,7 +6,7 @@
   var SESSAO = 'vision-sessao';
 
   function logoInst(cls) { return V.S.org.logo ? '<img class="' + (cls || '') + '" src="' + esc(V.S.org.logo) + '" alt="' + esc(V.S.org.nome) + '">' : '<img class="logo-light ' + (cls || '') + '" src="img/logo-uhsf.png" alt="' + esc(V.S.org.nome || 'Instituição') + '"><img class="logo-dark ' + (cls || '') + '" src="img/logo-uhsf-dark.png" alt="">'; }
-  function seloVision() { return '<div class="selo"><img class="logo-light" src="img/logo-vision.png" alt="VISION"><img class="logo-dark" src="img/logo-vision-dark.png" alt="VISION"><span class="reflexo" style="--logo:url(img/logo-vision.png)"></span></div><div class="ornamento" aria-hidden="true"><i></i><b></b><i></i></div>'; }
+  function seloVision() { return '<div class="selo selo-hsf"><img class="logo-light" src="img/logo-hsf.png" alt="Hospital São Francisco"><img class="logo-dark" src="img/logo-hsf-dark.png" alt="Hospital São Francisco"><span class="reflexo" style="--logo:url(img/logo-hsf.png)"></span></div><p class="marca-sub"><b>VISION</b> — Gestão Empresarial</p><div class="ornamento" aria-hidden="true"><i></i><b></b><i></i></div>'; }
   function brilho() { setTimeout(function () { var s = V.$('.selo'); if (s) s.classList.add('brilha'); }, 900); }
   function botaoTema() { return '<button class="icon-btn tema" data-tema aria-label="Alternar tema claro/escuro" title="Alternar tema"><span class="lua">' + ic('lua') + '</span><span class="sol">' + ic('sol') + '</span></button>'; }
   function alternarTema() {
@@ -107,7 +107,7 @@
   ];
   function navHtml() {
     var n = V.tarefasVisiveis().filter(function (t) { return V.pendente(t) && (V.eu.papel !== 'colaborador' || t.responsavelId === V.eu.id); }).length;
-    return '<a class="rail-brand" href="#/painel" aria-label="VISION — página inicial" title="Página inicial"><img class="logo-light" src="img/logo-vision.png" alt="VISION"><img class="logo-dark" src="img/logo-vision-dark.png" alt=""></a><p class="rail-title">Gestão Estratégica</p>' +
+    return '<a class="rail-brand" href="#/painel" aria-label="VISION — Gestão Empresarial — página inicial" title="Página inicial"><img class="logo-light" src="img/logo-hsf.png" alt="Hospital São Francisco"><img class="logo-dark" src="img/logo-hsf-dark.png" alt=""></a><p class="rail-title"><b>VISION</b> — Gestão Empresarial</p>' +
       '<nav class="rail-nav" aria-label="Menu principal"><h2>Gestão</h2>' + MENU.filter(function (m) { return (!m.aprov || V.eu.papel !== 'colaborador') && (!m.dir || V.ehGestor()); }).map(function (m) { var na = m.aprov ? V.APROV.contagem() : 0; return (m.id === 'ia' ? '<h2>Inteligência</h2>' : '') + '<a href="#/' + m.id + '" data-nav="' + m.id + '" class="' + (m.cls || '') + '">' + ic(m.ic) + '<span>' + m.nome + '</span>' + (m.badge && n ? '<span class="badge b-count">' + n + '</span>' : '') + (na ? '<span class="badge b-count" style="background:var(--warn)">' + na + '</span>' : '') + '</a>'; }).join('') +
       '<h2>Sistema</h2><a href="#/config" data-nav="config">' + ic('config') + '<span>Configurações</span></a></nav>' +
       '<div class="rail-user">' + V.avatar(V.eu.id) + '<div class="who"><b>' + esc(V.eu.nome) + '</b><small>' + esc(V.PAPEIS[V.eu.papel].nome) + '</small></div><button class="icon-btn" data-sair aria-label="Sair" title="Sair">' + ic('sair') + '</button></div>';
