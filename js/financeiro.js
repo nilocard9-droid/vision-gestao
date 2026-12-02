@@ -130,18 +130,20 @@
   };
 
   /* ---------- base de apresentação: valores coerentes com os KPIs de margem e glosas ---------- */
-  FIN.demo = function (ano) {
+  FIN.demo = function (ano, modo) {
     ano = ano || new Date().getFullYear();
     var hoje = new Date(), ultimo = hoje.getFullYear() === ano ? hoje.getMonth() - 1 : 11;
     var margens = [2.4, 2.6, 2.8, 2.9, 3.0, 3.1, 3.4, 3.9, 4.2, 4.6, 5.0], glosas = [8.6, 8.4, 8.2, 8.0, 7.9, 7.8, 7.2, 6.9, 6.1, 5.4, 4.9];
+    var base0 = 9200000, orc0 = 9300000, margemOrc = 0.06;
     var REC = [['SUS', 'Internação', .20], ['SUS', 'Pronto-Socorro', .08], ['Convênios', 'Internação', .22], ['Convênios', 'Centro Cirúrgico', .18], ['Convênios', 'UTI', .14], ['Convênios', 'Pronto-Socorro', .08], ['Particular', 'Centro Cirúrgico', .06], ['Particular', 'Pronto-Socorro', .04]];
     var CUS = [['Pessoal assistencial', 'Internação', .17], ['Pessoal assistencial', 'UTI', .12], ['Pessoal assistencial', 'Pronto-Socorro', .10], ['Pessoal assistencial', 'Centro Cirúrgico', .09], ['Materiais e medicamentos', 'Farmácia', .19], ['Serviços médicos terceirizados', 'Centro Cirúrgico', .08], ['Exames de apoio (laboratório e imagem)', 'Internação', .05]];
+    /* (conteúdo interno removido) */
     var DES = [['Pessoal administrativo', 'Administração', .07], ['Energia, água e gases', 'Administração', .04], ['Manutenção predial e de equipamentos', 'Administração', .03], ['Tecnologia da informação', 'TI', .03], ['Serviços administrativos terceirizados', 'Administração', .03]];
     var linhas = [], semente = 7, rnd = function () { semente = (semente * 9301 + 49297) % 233280; return semente / 233280; };
     var somaPeso = function (l) { return l.reduce(function (a, x) { return a + x[2]; }, 0); };
     mesesAno(ano).forEach(function (m, i) {
-      var sazon = 1 + 0.04 * Math.sin((i + 2) / 12 * 2 * Math.PI), B = 9200000 * sazon * (1 + i * 0.004);
-      var orcB = 9300000 * sazon * (1 + i * 0.004), orcG = 0.05, orcM = 0.06;
+      var sazon = 1 + 0.04 * Math.sin((i + 2) / 12 * 2 * Math.PI), B = base0 * sazon * (1 + i * 0.004);
+      var orcB = orc0 * sazon * (1 + i * 0.004), orcG = 0.05, orcM = margemOrc;
       var real = i <= ultimo, g = real ? glosas[i] / 100 : null, mg = real ? margens[i] / 100 : null;
       var gerar = function (lista, grupo, totalOrc, totalReal) {
         var p = somaPeso(lista), ruido = lista.map(function () { return 1 + (rnd() - 0.5) * 0.06; }), pr = lista.reduce(function (a, x, k) { return a + x[2] * ruido[k]; }, 0);

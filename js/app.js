@@ -558,8 +558,10 @@
   function sairDemo() { try { if (V.PUBLICO) sessionStorage.setItem('vision-fora-demo', '1'); sessionStorage.removeItem('vision-modo'); sessionStorage.removeItem(SESSAO); } catch (e) { /* ok */ } location.hash = ''; location.reload(); }
   V.sairDemo = sairDemo;
 
-  var DEMO_VERSAO = 7; // muda quando a demonstração muda: a base de demonstração é recriada
-  function demo() {
+  var DEMO_VERSAO = 10; // muda quando a demonstração muda: a base de demonstração é recriada
+  var demoReal = null;
+  /* (conteúdo interno removido) */
+  function demoPadrao() {
     V.S = V.estadoVazio(); V.S.org.nome = 'Hospital São Francisco'; V.S.demo = true;
     var mk = function (nome, papel, cargo, setor, chefe, email) { return { id: V.uid(), nome: nome, papel: papel, cargo: cargo, setor: setor, chefeId: chefe || '', email: email, ativo: true, criadoEm: new Date().toISOString() }; };
     var dir = mk('Ricardo Almeida', 'admin', 'Diretor Geral', 'Diretoria', '', 'diretoria@exemplo.com');
@@ -624,6 +626,8 @@
       V.S.log = []; V.salvar();
     });
   }
+  /* versão interna: demonstração com o plano estratégico real; site público: demonstração fictícia */
+  function demo() { return !V.PUBLICO && demoReal ? demoReal() : demoPadrao(); }
 
   /* ================= início ================= */
   V.carregar().then(function () {

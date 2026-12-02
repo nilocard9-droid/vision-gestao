@@ -151,6 +151,7 @@
       { nome: 'Sistemas integrados ao prontuário', objetivo: 'Integrar sistemas e dados em tempo real', setor: 'Tecnologia da Informação', unidade: 'sistemas', polaridade: 'maior', base: 1, meta: 6, formula: 'nº de sistemas com integração ativa', fonte: 'Inventário de TI', serie: [1, 2, 3, 4, 5, 6] }
     ]
   };
+  /* (conteúdo interno removido) */
   ES.kpiPorNome = function (e, nome) { var s = sem(nome); return (e || E()).kpis.find(function (k) { return sem(k.nome) === s; }); };
 
   /* =================== fluxograma do desdobramento (árvore com coordenadas) =================== */

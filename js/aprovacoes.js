@@ -102,7 +102,9 @@
         (tipo === 'projeto' ? '<p style="margin:0 0 6px;color:var(--ink-2)">' + esc(x.descricao || '') + '</p><small class="muted">Chefe: <b>' + esc(V.nome(x.chefeId)) + '</b> · Coordenadores: ' + esc((x.coordenadores || []).map(V.nome).join(', ') || '—') + ' · ' + V.data(x.inicio) + ' a ' + V.data(x.fim) + (filhas.length ? ' · ' + filhas.length + ' ação(ões) incluídas' : '') + '</small>'
           : '<small class="muted">Responsável: <b>' + esc(V.nome(x.responsavelId)) + '</b> · Prazo ' + V.data(x.prazo) + ' · ' + esc(V.prioNome(x.prioridade)) + (p ? ' · Projeto ' + esc(p.nome) : '') + '</small>' + (x.w5h2 && x.w5h2.why ? '<p style="margin:6px 0 0;font-size:13.5px">Por quê: ' + esc(x.w5h2.why) + '</p>' : '')) +
         (AP.recusado(x) ? '<div class="notice bad" style="margin-top:8px">' + ic('x') + '<div>Recusado por ' + esc(V.nome(x.aprovacao.por)) + ': ' + esc(x.aprovacao.motivo || '') + '</div></div>' : '') +
-        '</div></div><div class="row end" style="margin-top:12px">' +
+        (tipo === 'projeto' && filhas.length ? '<details class="aprov-acoes"><summary>' + ic('tarefas', 'ic-sm') + 'Ver as ' + filhas.length + ' ação(ões) do projeto</summary><div class="table-wrap"><table class="tb"><thead><tr><th>Ação</th><th>Responsável</th><th>Data limite</th><th>Prioridade</th></tr></thead><tbody>' + filhas.map(function (t) { return '<tr data-tarefa="' + t.id + '"><td>' + esc(t.titulo) + '</td><td>' + esc(V.nome(t.responsavelId)) + '</td><td class="num">' + V.data(t.prazo) + '</td><td>' + esc(V.prioNome(t.prioridade)) + '</td></tr>'; }).join('') + '</tbody></table></div></details>' : '') +
+        (tipo === 'projeto' && V.CONSID_PROJ ? V.CONSID_PROJ.bloco(x, true) : '') +
+        '</div></div><div class="row end aprov-botoes" style="margin-top:12px">' + (tipo === 'projeto' ? '<a class="btn" href="#/projetos/' + x.id + '">' + ic('olho') + 'Abrir o projeto completo</a><span class="spacer"></span>' : '') +
         (g ? '<button class="btn danger" data-recusar>' + ic('x') + 'Recusar</button><button class="btn gold" data-aprovar>' + ic('escudo') + 'Validar</button>'
           : AP.recusado(x) ? '<button class="btn" data-editar>' + ic('editar') + 'Ajustar</button><button class="btn primary" data-reenviar>' + ic('enviar') + 'Pedir de novo</button>' : '<span class="badge b-warn">' + ic('relogio', 'ic-sm') + 'Aguardando a direção</span>') + '</div></div>';
     }
@@ -121,6 +123,7 @@
       if (q('[data-reenviar]')) q('[data-reenviar]').onclick = function () { AP.reenviar(x); V.toast('Pedido reenviado aos diretores.'); V.rota(); };
       if (q('[data-editar]')) q('[data-editar]').onclick = function () { if (tipo === 'projeto') V.telas.formProjeto(x.id); else V.telas.formTarefa({ id: x.id }); };
     });
+    if (V.CONSID_PROJ) V.CONSID_PROJ.ligar(main, function () { V.rota(); });
     var todos = main.querySelector('[data-todos]');
     if (todos) todos.onclick = function () {
       V.confirmar('Dar o selo de aprovação a todos os ' + itens.length + ' pedidos?', 'Aprovar todos').then(function (ok) {

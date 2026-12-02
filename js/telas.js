@@ -624,6 +624,7 @@
       '<div class="row" style="margin-bottom:14px"><a class="btn sm" href="' + (fin ? '#/projetos?aba=finalizados' : '#/projetos') + '">' + ic('voltar', 'ic-sm') + (fin ? 'Projetos finalizados' : 'Projetos') + '</a><span class="badge" style="background:' + p.cor + ';color:#fff;text-transform:uppercase;letter-spacing:.06em">' + esc(p.status || 'ativo') + '</span><span class="spacer"></span>' +
       '<button class="btn ai-btn" data-rel>' + ic('ia') + 'Status report</button><button class="btn" data-xl>' + ic('planilha') + 'Excel</button>' +
       '<button class="btn" data-brief-baixar>' + ic('pdf') + 'Briefing PDF</button><button class="btn" data-brief-enviar>' + ic('email') + 'Enviar briefing</button>' + (lider ? '<button class="btn" data-ed>' + ic('editar') + 'Editar</button><button class="btn ai-btn" data-plano-proj="' + p.id + '">' + ic('ia') + 'Plano 5W2H</button><button class="btn primary" data-nova>' + ic('mais') + 'Nova ação</button>' : '') + (lider ? '<button class="btn" data-zip title="Baixar tudo em ZIP; serve também para importar em outro VISION">' + ic('baixar') + 'Exportar pasta</button>' : '') + (V.ARQUIVO.podeFinalizar(p) ? '<button class="btn gold" data-finalizar>' + ic('escudo') + 'Finalizar projeto</button>' : '') + '</div>' +
+      (V.APROV.pendente(p) ? '<div class="notice warn" style="margin-bottom:12px">' + ic('escudo') + '<div><b>Aguardando a validação da Direção</b> (pedido de ' + esc(V.nome(p.criadorId)) + ').' + (V.ehGestor() ? ' <a href="#/aprovacoes">Validar ou recusar</a>.' : '') + '</div></div>' : '') +
       (p.descricao ? '<p class="page-intro">' + esc(p.descricao) + '</p>' : '') +
       '<div class="kpis"><div class="card kpi hero-kpi"><div class="lbl">' + ic('alvo') + 'Progresso</div><div class="val num">' + pr + '%</div><div class="sub">' + V.data(p.inicio) + ' → ' + V.data(p.fim) + '</div></div>' +
       '<div class="card kpi"><div class="lbl">' + ic('tarefas') + 'Ações</div><div class="val num">' + ts.length + '</div><div class="sub">' + ab.length + ' abertas</div></div>' +
@@ -633,8 +634,9 @@
       ((p.coordenadores || []).length ? '<div class="org-children">' + p.coordenadores.map(function (c) { return pessoa(c, 'Coordenador'); }).join('') + '</div>' : '') +
       ((p.membros || []).length ? '<div class="org-children">' + p.membros.map(function (c) { return pessoa(c, 'Participante'); }).join('') + '</div>' : '') + '</div></div>' +
       '<div class="card s8"><h2>' + ic('gantt') + 'Cronograma de Ações</h2>' + gantt(ts) + '</div>' +
-      V.ESTR.cartaoProjeto(p, ts) + '<div class="s12"><h2 class="sec-title">' + ic('tarefas') + 'Ações do projeto</h2>' + tabela(ts.sort(function (a, b) { return String(a.prazo).localeCompare(String(b.prazo)); }).filter(function (t) { return !V.guardada(t); })) + '</div>' + pastaTerminadas(ts.filter(V.guardada)) + V.IMPORTA.cartaoDocs(p, lider) + '</div>');
+      V.ESTR.cartaoProjeto(p, ts) + (V.CONSID_PROJ && (V.ehGestor() || V.CONSID_PROJ.lista(p).length) ? '<div class="card s12 cp-card">' + V.CONSID_PROJ.bloco(p) + '</div>' : '') + '<div class="s12"><h2 class="sec-title">' + ic('tarefas') + 'Ações do projeto</h2>' + tabela(ts.sort(function (a, b) { return String(a.prazo).localeCompare(String(b.prazo)); }).filter(function (t) { return !V.guardada(t); })) + '</div>' + pastaTerminadas(ts.filter(V.guardada)) + V.IMPORTA.cartaoDocs(p, lider) + '</div>');
     V.IMPORTA.ligarDocs(main, p);
+    if (V.CONSID_PROJ) V.CONSID_PROJ.ligar(main, function () { V.rota(); });
     var q = function (s) { return main.querySelector(s); };
     if (q('[data-nova]')) q('[data-nova]').onclick = function () { T.formTarefa({ projetoId: p.id }); };
     if (q('[data-ed]')) q('[data-ed]').onclick = function () { T.formProjeto(p.id); };
