@@ -932,3 +932,7 @@ tr.clicavel { cursor: pointer; } tr.clicavel:hover td { background: var(--surfac
 .marca-sub { text-align: center; margin: 10px 0 2px; font-size: 15px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
 .marca-sub b { color: var(--ouro); letter-spacing: .18em; }
 .rail-brand { width: 120px; } .rail-title b { color: var(--ouro); letter-spacing: .12em; }
+
+/* área de TI */
+.ti-testes { display: grid; gap: 6px; } .ti-teste { display: grid; grid-template-columns: 70px 1fr; gap: 2px 10px; align-items: center; } .ti-teste .badge { justify-content: center; } .ti-teste small { grid-column: 2; font-size: 12px; }
+.ti-acoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; } .ti-acoes .btn { justify-content: flex-start; }

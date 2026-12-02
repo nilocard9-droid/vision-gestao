@@ -237,7 +237,7 @@
   function telaConfig(main, aba) {
     var adm = V.ehAdmin(), ia = V.S.config.ia, prov = IA.PROVEDORES;
     aba = aba || 'ia';
-    var abas = [['ia', 'Inteligência Artificial'], ['perfil', 'Meu perfil'], ['cobranca', 'E-mails e cobranças']].concat(adm ? [['org', 'Instituição'], ['integracoes', 'Integrações'], ['lgpd', 'Privacidade (LGPD)'], ['backup', 'Backup e dados'], ['auditoria', 'Auditoria']] : []);
+    var abas = [['ia', 'Inteligência Artificial'], ['perfil', 'Meu perfil'], ['cobranca', 'E-mails e cobranças']].concat(adm ? [['ti', 'TI e manutenção'], ['org', 'Instituição'], ['integracoes', 'Integrações'], ['lgpd', 'Privacidade (LGPD)'], ['backup', 'Backup e dados'], ['auditoria', 'Auditoria']] : []);
     main.insertAdjacentHTML('beforeend', '<div class="tabs" role="tablist" style="margin-bottom:16px">' + abas.map(function (a) { return '<button role="tab" aria-selected="' + (a[0] === aba) + '" data-aba="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div><div data-c></div>');
     V.$$('[data-aba]', main).forEach(function (b) { b.onclick = function () { location.hash = '#/config/' + b.dataset.aba; }; });
     var c = main.querySelector('[data-c]');
@@ -326,6 +326,8 @@
       };
     } else if (aba === 'integracoes' && adm) {
       V.GITHUB.tela(c);
+    } else if (aba === 'ti' && adm && V.TI) {
+      V.TI.tela(c);
     } else if (aba === 'perfil') {
       c.innerHTML = '<div class="card" style="max-width:640px"><h2>' + ic('usuario') + 'Meu perfil</h2><div class="grid"><div class="row">' + V.avatar(V.eu.id, 'lg') + '<div><b>' + esc(V.eu.nome) + '</b><br><span class="badge b-gold">' + esc(V.PAPEIS[V.eu.papel].nome) + '</span> <small class="muted">' + esc(V.PAPEIS[V.eu.papel].desc) + '</small></div></div>' +
         '<div class="row" data-foto-perfil style="gap:16px;align-items:center"></div><div class="grid g2"><label class="field"><span>Nome</span><input class="input" name="nome" value="' + esc(V.eu.nome) + '"></label><label class="field"><span>Celular</span><input class="input" name="telefone" value="' + esc(V.eu.telefone || '') + '"></label><label class="field"><span>E-mail</span><input class="input" name="email" value="' + esc(V.eu.email || '') + '"></label><label class="field"><span>Cargo</span><input class="input" name="cargo" value="' + esc(V.eu.cargo || '') + '"></label><label class="field"><span>Chefe imediato</span><input class="input" disabled value="' + esc(V.nome(V.eu.chefeId)) + '"></label></div>' +
@@ -341,6 +343,7 @@
       if (V.MEMBROS) V.MEMBROS.campoFoto(c.querySelector('[data-foto-perfil]'), V.eu, function () { V.salvar(); V.toast('Foto atualizada.'); atualizarNav(); });
       if (V.VOZ_UI) V.VOZ_UI.perfil(c);
       if (V.MEMORIA) V.MEMORIA.perfil(c);
+      if (V.TI) { c.insertAdjacentHTML('beforeend', V.TI.cartaoSuporte()); V.TI.ligarSuporte(c, function () { V.rota(); }); }
     } else if (aba === 'cobranca') {
       var cb = V.S.config.cobranca, pode = V.podeAdministrar();
       c.innerHTML = '<div class="card" style="max-width:640px"><h2>' + ic('sino') + 'Regras de cobrança</h2><div class="grid g2"><label class="field"><span>Cobrar se sem atualização há (dias)</span><input class="input" type="number" min="1" name="dias" value="' + cb.diasSemAtualizacao + '"' + (pode ? '' : ' disabled') + '></label>' +
@@ -413,7 +416,7 @@
         var bZ = this; if (IA.temChave() && !bZ.dataset.ok) { IA.pedirSenhaChave('Apagar tudo também tira a chave de IA. Digite a senha para continuar.').then(function (ok) { if (ok) { bZ.dataset.ok = '1'; bZ.click(); } }); return; }
         delete bZ.dataset.ok;
         V.confirmar('Apagar definitivamente TODOS os dados do VISION neste computador? Não há como desfazer.', 'Apagar tudo').then(function (ok) {
-          if (!ok) return; indexedDB.deleteDatabase(V.DB_NOME); try { sessionStorage.clear(); localStorage.removeItem('vision-ultimo'); } catch (e) { /* ok */ } setTimeout(function () { location.hash = ''; location.reload(); }, 300);
+          if (!ok) return; indexedDB.deleteDatabase(V.DB_NOME); IA.esquecerLocal(); try { sessionStorage.clear(); localStorage.removeItem('vision-ultimo'); } catch (e) { /* ok */ } setTimeout(function () { location.hash = ''; location.reload(); }, 300);
         });
       };
     } else if (aba === 'lgpd' && adm) {
