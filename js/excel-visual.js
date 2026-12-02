@@ -14,9 +14,9 @@
 
   /* cores por texto: situação, status, prioridade, farol */
   var TONS = [
-    [/atrasad|fora da meta|cr[ií]tica|recusad|vencid|sem alinhamento|bloquead/i, 'FFFDE4E1', 'FF9B1C1C'],
+    [/desfavor|atrasad|fora da meta|cr[ií]tica|recusad|vencid|sem alinhamento|bloquead/i, 'FFFDE4E1', 'FF9B1C1C'],
     [/aten[cç][aã]o|vence|perto|alta|aguard|pendente|sem atualiza|parad/i, 'FFFFF1D2', 'FF8A5A00'],
-    [/conclu|no alvo|no prazo|em dia|aprovad|baixa|^ok$|^alinhado/i, 'FFE2F3E9', 'FF1F6B45'],
+    [/conclu|no alvo|no prazo|em dia|aprovad|baixa|^ok$|^alinhado|favor[aá]vel|no or[cç]amento/i, 'FFE2F3E9', 'FF1F6B45'],
     [/andamento|m[eé]dia|ativo|a fazer/i, 'FFE3EEF7', 'FF164C72'],
     [/cancel|sem medi|sem meta|sem data|—/i, 'FFEEF1F4', 'FF5B6B7A']
   ];

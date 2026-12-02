@@ -79,13 +79,13 @@
     var mails = V.S.usuarios.filter(function (u) { return u.ativo !== false && (u.papel === 'gestor' || u.papel === 'admin') && u.email; }).map(function (u) { return u.email; });
     if (!mails.length) return;
     var nome = tipo === 'projeto' ? x.nome : x.titulo;
-    V.AUTO.enviar({ para: mails, assunto: '[VISION] Aprovação pendente: ' + (tipo === 'projeto' ? 'novo projeto ' : 'nova ação ') + nome,
+    V.AUTO.enviar({ tipo: 'aprovacao', para: mails, assunto: '[VISION] Aprovação pendente: ' + (tipo === 'projeto' ? 'novo projeto ' : 'nova ação ') + nome,
       corpo: V.nome(x.criadorId) + ' pediu o selo de aprovação para ' + (tipo === 'projeto' ? 'o projeto "' + nome + '".\n\nObjetivo: ' + (x.descricao || '—') + '\nChefe proposto: ' + V.nome(x.chefeId) : 'a ação "' + nome + '".\n\nResponsável: ' + V.nome(x.responsavelId) + '\nPrazo: ' + V.data(x.prazo)) +
         '\n\nAbra o VISION em Aprovações para aprovar ou recusar.\n\n— VISION' }).catch(function () { /* sem envio: fica na fila do app */ });
   };
   function avisarSolicitante(uid, decisao, alvo, motivo) {
     var u = V.usuario(uid); if (!podeEnviar() || !u || !u.email || u.id === V.eu.id) return;
-    V.AUTO.enviar({ para: [u.email], assunto: '[VISION] Seu pedido foi ' + decisao + ': ' + alvo,
+    V.AUTO.enviar({ tipo: 'decisao', para: [u.email], assunto: '[VISION] Seu pedido foi ' + decisao + ': ' + alvo,
       corpo: 'Olá, ' + u.nome.split(' ')[0] + '.\n\nO ' + alvo + ' foi ' + decisao + ' por ' + V.nome(V.eu.id) + '.' + (motivo ? '\nMotivo: ' + motivo : '') + '\n\n— VISION' }).catch(function () { /* ok */ });
   }
 

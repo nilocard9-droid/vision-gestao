@@ -420,6 +420,7 @@
       acoes_fora_da_lista: Math.max(0, todas.length - lim),
       reunioes: V.reunioesVisiveis().sort(function (a, b) { return String(b.data).localeCompare(String(a.data)); }).slice(0, 30).map(function (r) { return { id: r.id, titulo: r.titulo, data: r.data, tem_ata: !!r.ata }; }),
       planejamento_estrategico: V.ESTR ? V.ESTR.resumoIA() : null,
+      financeiro: V.FIN ? V.FIN.resumoIA() : null,
       instituicao: V.S.org.nome, usuario_atual: { nome: V.eu.nome, papel: V.PAPEIS[V.eu.papel].nome, cargo: V.eu.cargo, email: V.eu.email },
       regras_cobranca: V.S.config.cobranca,
       pessoas: users.map(function (u) { return { id: u.id, nome: u.nome, cargo: u.cargo, papel: u.papel, setor: u.setor, email: u.email, chefe: V.nome(u.chefeId) }; }),

@@ -688,10 +688,11 @@
         '<label class="field"><span>' + (u ? 'Nova senha (deixe em branco para manter)' : 'Senha inicial (ou deixe em branco e envie convite)') + '</span><input class="input" type="password" name="senha" autocomplete="new-password"></label><label class="field"><span>Cor</span><input class="input" type="color" name="cor" value="' + esc(d.cor) + '" style="padding:4px"></label></div>' +
         '<fieldset class="clr"' + (proprio ? ' disabled' : '') + '><legend>Nível de acesso (clearance) *' + (proprio ? ' <small class="muted">— você não pode alterar o próprio nível</small>' : '') + '</legend>' + papeis.map(function (k) {
           var p = V.PAPEIS[k]; return '<label class="clr-op"><input type="radio" name="papel" value="' + k + '"' + (k === d.papel ? ' checked' : '') + '><span class="clr-n">N' + p.nivel + '</span><span><b>' + esc(p.nome) + '</b><small>' + esc(p.desc) + '</small></span></label>';
-        }).join('') + '</fieldset>' +
+        }).join('') + '</fieldset><div data-limite>' + V.limiteHtml(d.papel || 'colaborador') + '</div>' +
         '<div class="notice">' + ic('escudo') + '<div>Cada pessoa entra com <b>usuário e senha próprios</b> e só vê o que o perfil permite. Peça para trocar a senha no primeiro acesso (Configurações › Meu perfil).</div></div></div>',
       rodape: (u && u.id !== V.eu.id ? '<button class="btn danger" data-des>' + ic('lixo') + (u.ativo === false ? 'Reativar' : 'Desativar') + '</button><span class="spacer"></span>' : '') + '<button class="btn" data-c>Cancelar</button><button class="btn primary" data-ok>' + ic('check') + 'Salvar</button>',
       aoAbrir: function (el, fechar) {
+        V.$$('[name="papel"]', el).forEach(function (r) { r.onchange = function () { el.querySelector('[data-limite]').innerHTML = V.limiteHtml(r.value); }; });
         var f = function (n) { return el.querySelector('[name="' + n + '"]'); };
         el.querySelector('[data-c]').onclick = fechar;
         var des = el.querySelector('[data-des]'); if (des) des.onclick = function () { u.ativo = u.ativo === false; V.salvar(); V.registrar(u.ativo ? 'Usuário reativado' : 'Usuário desativado', u.nome); fechar(); V.rota(); };

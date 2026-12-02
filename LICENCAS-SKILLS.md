@@ -6,6 +6,7 @@ Os textos das skills internas (`VISION/js/skills.js`) foram escritos em portugu�
 |---|---|---|
 | https://github.com/anthropics/knowledge-work-plugins | Apache-2.0 | status report, riscos, processos, mudança, capacidade, conformidade, preparação de reunião |
 | https://github.com/phuryn/pm-skills | MIT | resumo de reunião, retrospectiva, priorização, partes interessadas, OKR, SWOT |
+| https://github.com/anthropics/financial-services | Apache-2.0 | planilhas (layout, auditoria, limpeza), fechamento mensal, variação, conciliação, DRE (dezembro de 2026) |
 | https://github.com/alirezarezvani/claude-skills | MIT | registro de decisões, deliberação, análise de reunião, CAPA, auditoria, gestão de projetos |
 
 Métodos clássicos (PDCA, Ishikawa, GUT, Pareto, RACI, A3, BSC) são de domínio comum.
@@ -105,3 +106,16 @@ Cache de prompt e conferência por segundo passo (avaliador) seguem ideias dos e
 | writing-style | anotb/management-consulting-plugin/skills/writing-style/SKILL.md | 1489e7e343d9 | MIT |
 | financial-modeling | anotb/management-consulting-plugin/skills/financial-modeling/SKILL.md | 1489e7e343d9 | MIT |
 | management-consulting | gcamilo/management-consulting/SKILL.md | dd2d099dc390 | MIT |
+| xlsx-author | anthropics/financial-services/plugins/agent-plugins/model-builder/skills/xlsx-author/SKILL.md | 18162e3e891f | Apache-2.0 |
+| audit-xls | anthropics/financial-services/plugins/vertical-plugins/financial-analysis/skills/audit-xls/SKILL.md | 18162e3e891f | Apache-2.0 |
+| clean-data-xls | anthropics/financial-services/plugins/vertical-plugins/financial-analysis/skills/clean-data-xls/SKILL.md | 18162e3e891f | Apache-2.0 |
+| 3-statement-model* | anthropics/financial-services/plugins/vertical-plugins/financial-analysis/skills/3-statement-model/SKILL.md | 18162e3e891f | Apache-2.0 |
+| variance-commentary | anthropics/financial-services/plugins/agent-plugins/month-end-closer/skills/variance-commentary/SKILL.md | 18162e3e891f | Apache-2.0 |
+| accrual-schedule | anthropics/financial-services/plugins/agent-plugins/month-end-closer/skills/accrual-schedule/SKILL.md | 18162e3e891f | Apache-2.0 |
+| roll-forward | anthropics/financial-services/plugins/agent-plugins/month-end-closer/skills/roll-forward/SKILL.md | 18162e3e891f | Apache-2.0 |
+| gl-recon | anthropics/financial-services/plugins/agent-plugins/gl-reconciler/skills/gl-recon/SKILL.md | 18162e3e891f | Apache-2.0 |
+| variance-analysis | anthropics/knowledge-work-plugins/finance/skills/variance-analysis/SKILL.md | 7c79abd1e3d6 | Apache-2.0 |
+| financial-statements | anthropics/knowledge-work-plugins/finance/skills/financial-statements/SKILL.md | 7c79abd1e3d6 | Apache-2.0 |
+| reconciliation | anthropics/knowledge-work-plugins/finance/skills/reconciliation/SKILL.md | 7c79abd1e3d6 | Apache-2.0 |
+| close-management | anthropics/knowledge-work-plugins/finance/skills/close-management/SKILL.md | 7c79abd1e3d6 | Apache-2.0 |
+| financial-analyst | alirezarezvani/claude-skills/finance/skills/financial-analyst/SKILL.md | b0f2dfc1c270 | MIT |

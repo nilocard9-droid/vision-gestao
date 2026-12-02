@@ -224,7 +224,7 @@
           if (!j.para.length) { status('<span style="color:var(--bad)">' + ic('alerta', 'ic-sm') + ' Sem destinatário com e-mail válido. Use "Editar".</span>'); return; }
           var bt = alvo.querySelector('[data-direto]'); if (bt) { bt.disabled = true; bt.innerHTML = 'Enviando…'; }
           status('Enviando para ' + esc(j.para.join(', ')) + '…');
-          fazPdf().then(function (pdf) { return V.AUTO.enviar(j, pdf); }).then(function () { registrar(j, 'envio direto'); status(okHtml(j.para, new Date().toISOString())); if (bt) bt.remove(); })
+          fazPdf().then(function (pdf) { return V.AUTO.enviar(Object.assign({ tipo: 'ia' }, j), pdf); }).then(function () { registrar(j, 'envio direto'); status(okHtml(j.para, new Date().toISOString())); if (bt) bt.remove(); })
             .catch(function (e) { status('<span style="color:var(--bad)">' + ic('alerta', 'ic-sm') + ' ' + esc(e.message) + '</span>'); if (bt) { bt.disabled = false; bt.innerHTML = ic('enviar', 'ic-sm') + 'Tentar de novo'; } });
         };
         alvo.innerHTML = cab('email', 'E-mail · ' + (j.para.join(', ') || 'sem destinatário'),

@@ -37,7 +37,7 @@
     }
     V.toast('Enviando o parecer…');
     return X.docPdf('Parecer da direção', t.titulo, html(t, p)).catch(function () { return null; })
-      .then(function (pdf) { return V.AUTO.enviar({ para: para, assunto: assunto, corpo: corpo(t, p) }, pdf ? { nome: pdf.nome, dataUrl: pdf.dataUrl } : null); })
+      .then(function (pdf) { return V.AUTO.enviar({ tipo: 'parecer', para: para, assunto: assunto, corpo: corpo(t, p) }, pdf ? { nome: pdf.nome, dataUrl: pdf.dataUrl } : null); })
       .then(function () { marcar('enviado'); V.registrar('Parecer enviado por e-mail', t.titulo + ' → ' + para.join(', ')); V.toast('Parecer enviado para ' + ds.map(function (d) { return d.nome.split(' ')[0]; }).join(' e ') + '.'); })
       .catch(function (e) { marcar('falhou', e.message); V.toast('Parecer registrado, mas o e-mail falhou: ' + e.message); });
   };

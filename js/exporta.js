@@ -122,7 +122,7 @@
         if (direto) direto.onclick = function () {
           var o = ler(), ruim = o.para.concat(o.cc).filter(function (m) { return !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m); }); if (!o.para.length || ruim.length) { V.toast(ruim.length ? 'E-mail inválido: ' + ruim[0] : 'Informe o destinatário.'); return; }
           direto.disabled = true; direto.innerHTML = '<span class="typing"><i></i><i></i><i></i></span> Enviando…';
-          V.AUTO.enviar(o, pdf).then(function () { V.toast('E-mail enviado' + (pdf ? ' com o PDF.' : '.')); if (aoEnviar) aoEnviar(o, 'envio direto'); fechar(); })
+          V.AUTO.enviar(Object.assign({ tipo: 'manual' }, o), pdf).then(function () { V.toast('E-mail enviado' + (pdf ? ' com o PDF.' : '.')); if (aoEnviar) aoEnviar(o, 'envio direto'); fechar(); })
             .catch(function (e) { V.toast(e.message + (pdf && V.AUTO && !V.AUTO.usaSmtp() ? ' — o EmailJS limita o tamanho do anexo; pelo e-mail do hospital (SMTP) não há esse limite.' : '')); direto.disabled = false; direto.innerHTML = V.ic('enviar') + 'Enviar agora'; });
         };
         V.$$('[data-ir]', el).forEach(function (b) {

@@ -99,7 +99,7 @@
 
   /* ================= casca ================= */
   var MENU = [
-    { id: 'estrategia', nome: 'Planejamento Estratégico', ic: 'alvo' }, { id: 'painel', nome: 'Painel', ic: 'painel' }, { id: 'projetos', nome: 'Projetos', ic: 'projetos' }, { id: 'tarefas', nome: 'Ações', ic: 'tarefas' }, /* lista geral: visão do andamento */
+    { id: 'estrategia', nome: 'Planejamento Estratégico', ic: 'alvo' }, { id: 'financeiro', nome: 'Financeiro', ic: 'grafico', dir: true }, { id: 'painel', nome: 'Painel', ic: 'painel' }, { id: 'projetos', nome: 'Projetos', ic: 'projetos' }, { id: 'tarefas', nome: 'Ações', ic: 'tarefas' }, /* lista geral: visão do andamento */
     { id: 'reunioes', nome: 'Reuniões e ATAs', ic: 'reuniao' }, { id: 'cobrancas', nome: 'Cobranças', ic: 'sino', badge: true }, { id: 'equipe', nome: 'Equipe', ic: 'equipe' },
     { id: 'aprovacoes', nome: 'Validação', ic: 'escudo', aprov: true },
     { id: 'ia', nome: 'VISION IA', ic: 'ia', cls: 'nav-ia' }
@@ -107,7 +107,7 @@
   function navHtml() {
     var n = V.tarefasVisiveis().filter(function (t) { return V.pendente(t) && (V.eu.papel !== 'colaborador' || t.responsavelId === V.eu.id); }).length;
     return '<a class="rail-brand" href="#/painel" aria-label="VISION — página inicial" title="Página inicial"><img class="logo-light" src="img/logo-vision.png" alt="VISION"><img class="logo-dark" src="img/logo-vision-dark.png" alt=""></a><p class="rail-title">Gestão Estratégica</p>' +
-      '<nav class="rail-nav" aria-label="Menu principal"><h2>Gestão</h2>' + MENU.filter(function (m) { return !m.aprov || V.eu.papel !== 'colaborador'; }).map(function (m) { var na = m.aprov ? V.APROV.contagem() : 0; return (m.id === 'ia' ? '<h2>Inteligência</h2>' : '') + '<a href="#/' + m.id + '" data-nav="' + m.id + '" class="' + (m.cls || '') + '">' + ic(m.ic) + '<span>' + m.nome + '</span>' + (m.badge && n ? '<span class="badge b-count">' + n + '</span>' : '') + (na ? '<span class="badge b-count" style="background:var(--warn)">' + na + '</span>' : '') + '</a>'; }).join('') +
+      '<nav class="rail-nav" aria-label="Menu principal"><h2>Gestão</h2>' + MENU.filter(function (m) { return (!m.aprov || V.eu.papel !== 'colaborador') && (!m.dir || V.ehGestor()); }).map(function (m) { var na = m.aprov ? V.APROV.contagem() : 0; return (m.id === 'ia' ? '<h2>Inteligência</h2>' : '') + '<a href="#/' + m.id + '" data-nav="' + m.id + '" class="' + (m.cls || '') + '">' + ic(m.ic) + '<span>' + m.nome + '</span>' + (m.badge && n ? '<span class="badge b-count">' + n + '</span>' : '') + (na ? '<span class="badge b-count" style="background:var(--warn)">' + na + '</span>' : '') + '</a>'; }).join('') +
       '<h2>Sistema</h2><a href="#/config" data-nav="config">' + ic('config') + '<span>Configurações</span></a></nav>' +
       '<div class="rail-user">' + V.avatar(V.eu.id) + '<div class="who"><b>' + esc(V.eu.nome) + '</b><small>' + esc(V.PAPEIS[V.eu.papel].nome) + '</small></div><button class="icon-btn" data-sair aria-label="Sair" title="Sair">' + ic('sair') + '</button></div>';
   }
@@ -124,7 +124,7 @@
   }
   function atualizarNav() { V.$$('[data-rail], [data-drawer] .rail').forEach(function (r) { r.innerHTML = navHtml(); }); V.$$('[data-sair]').forEach(function (b) { b.onclick = sair; }); }
 
-  var TITULOS = { estrategia: ['Planejamento Estratégico', 'Balanced Scorecard, KPIs por setor e desdobramento até as ações'], busca: ['Buscar ações', 'Filtre por urgência, situação, projeto, responsável e período'], aprovacoes: ['Validação de projetos', 'Projetos e ações aguardando a validação da direção'], painel: ['Painel', 'Indicadores e situação das ações'], tarefas: ['Ações', 'Acompanhamento, 5W2H e atualizações das ações'], projetos: ['Projetos', 'Chefes, coordenadores e andamento'],
+  var TITULOS = { financeiro: ['Painel Financeiro', 'Receita, custos, resultado, orçado × realizado, DRE e planilhas — restrito à Diretoria'], estrategia: ['Planejamento Estratégico', 'Balanced Scorecard, KPIs por setor e desdobramento até as ações'], busca: ['Buscar ações', 'Filtre por urgência, situação, projeto, responsável e período'], aprovacoes: ['Validação de projetos', 'Projetos e ações aguardando a validação da direção'], painel: ['Painel', 'Indicadores e situação das ações'], tarefas: ['Ações', 'Acompanhamento, 5W2H e atualizações das ações'], projetos: ['Projetos', 'Chefes, coordenadores e andamento'],
     reunioes: ['Reuniões e ATAs', 'Gravação, transcrição e ATA automática'], cobrancas: ['Cobranças', 'Prazos vencidos e ações sem atualização'], equipe: ['Equipe', 'Organograma e perfis de acesso'],
     ia: ['VISION IA', 'Análises, gráficos, planilhas, PDFs e fluxogramas'], config: ['Configurações', 'Instituição, IA, regras e backup'] };
 
@@ -218,6 +218,21 @@
   document.addEventListener('keydown', function (e) { if (e.key === '/' && V.eu && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { var s = V.$('.search-box input'); if (s) { e.preventDefault(); s.focus(); } } });
 
   /* ================= configurações ================= */
+  /* central de e-mails automáticos (Configurações › E-mails e cobranças) */
+  function centralEmails() {
+    var A = V.AUTO, reg = ((V.S.config.envio || {}).registro || []), desde = Date.now() - 30 * 864e5, ger = V.ehGestor();
+    var conta = function (t) { return reg.filter(function (r) { return r.tipo === t && r.ok && new Date(r.em).getTime() >= desde; }).length; };
+    var status = !A.configurado() ? '<span class="badge b-bad">envio não configurado</span>' : V.modoDemo ? '<span class="badge b-warn">desligado neste ambiente</span>' : '<span class="badge b-ok">ativo · ' + (A.usaSmtp() ? 'SMTP da instituição' : 'EmailJS') + '</span>';
+    return '<div class="card s12" data-central><h2>' + ic('email') + 'Central de e-mails automáticos <span class="spacer"></span>' + status + '</h2><p class="muted" style="margin-top:0">O que o VISION envia sozinho, quando e para quem. Desligue o que não quiser; o registro mostra cada envio.</p>' +
+      '<div class="table-wrap"><table class="tb"><thead><tr><th>E-mail</th><th>Quando sai</th><th>Para quem</th><th>30 dias</th><th>Ligado</th></tr></thead><tbody>' + A.TIPOS.map(function (t) {
+        return '<tr><td><b>' + esc(t.nome) + '</b>' + (t.auto ? '' : ' <span class="badge">sob comando</span>') + '</td><td><small>' + esc(t.quando) + '</small></td><td><small>' + esc(t.para) + '</small></td><td class="num">' + conta(t.id) + '</td><td>' + (t.id === 'manual' ? '<small class="muted">sempre</small>' : '<label class="switch"><input type="checkbox" data-auto="' + t.id + '"' + (A.ligado(t.id) ? ' checked' : '') + (ger ? '' : ' disabled') + '><span></span></label>') + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<h3 style="margin:14px 0 6px;font-size:15px">' + ic('relogio', 'ic-sm') + ' Registro de envios <small class="muted">(últimos ' + Math.min(30, reg.length) + ' de ' + reg.length + ')</small></h3>' +
+      (reg.length ? '<div class="table-wrap" style="max-height:280px;overflow:auto"><table class="tb"><thead><tr><th>Quando</th><th>Tipo</th><th>Assunto</th><th>Para</th><th>Resultado</th></tr></thead><tbody>' + reg.slice(0, 30).map(function (r) { var t = A.TIPOS.find(function (x) { return x.id === r.tipo; }); return '<tr><td class="num"><small>' + V.dataHora(r.em) + '</small></td><td><small>' + esc(t ? t.nome : r.tipo) + '</small></td><td><small>' + esc(r.assunto) + '</small></td><td><small>' + esc(r.destino) + (r.para > 3 ? ' +' + (r.para - 3) : '') + '</small></td><td>' + (r.ok ? '<span class="badge b-ok">enviado</span>' : '<span class="badge b-bad" title="' + esc(r.erro) + '">falhou</span>') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">' + ic('email') + 'Nenhum envio registrado ainda.</div>') + '</div>';
+  }
+  function ligarCentral(c) {
+    V.$$('[data-auto]', c).forEach(function (cb) { cb.onchange = function () { var e = V.S.config.envio = V.S.config.envio || {}; e.auto = Object.assign({}, e.auto, {}); e.auto[cb.dataset.auto] = cb.checked; V.salvar(); V.registrar('E-mail automático ' + (cb.checked ? 'ligado' : 'desligado'), cb.dataset.auto); V.toast(cb.checked ? 'Ligado.' : 'Desligado: esse e-mail não sai mais sozinho.'); }; });
+  }
   function telaConfig(main, aba) {
     var adm = V.ehAdmin(), ia = V.S.config.ia, prov = IA.PROVEDORES;
     aba = aba || 'ia';
@@ -331,9 +346,10 @@
         '<label class="field"><span>Avisar quando faltar (dias) para o prazo</span><input class="input" type="number" min="0" name="antes" value="' + cb.avisoDiasAntes + '"' + (pode ? '' : ' disabled') + '></label></div>' +
         '<label class="field" style="margin-top:12px"><span>Assinatura dos e-mails</span><textarea class="input" name="ass" rows="3" placeholder="Nome&#10;Cargo&#10;Instituição">' + esc(cb.assinatura || '') + '</textarea></label>' +
         (pode ? '<div class="row end" style="margin-top:12px"><button class="btn primary" data-s>' + ic('check') + 'Salvar</button></div>' : '') + '</div>' +
-        (pode ? painelEnvio() : '');
+        (pode ? painelEnvio() : '') + '<div style="margin-top:14px">' + centralEmails() + '</div>';
       var s = c.querySelector('[data-s]'); if (s) s.onclick = function () { cb = V.S.config.cobranca; cb.diasSemAtualizacao = Math.max(1, +c.querySelector('[name=dias]').value || 7); cb.avisoDiasAntes = Math.max(0, +c.querySelector('[name=antes]').value || 0); cb.assinatura = c.querySelector('[name=ass]').value; V.salvar(); V.toast('Regras salvas.'); };
       if (pode) ligarEnvio(c);
+      ligarCentral(c);
     } else if (aba === 'org' && adm) {
       c.innerHTML = '<div class="card" style="max-width:720px"><h2>' + ic('escudo') + 'Instituição gerida</h2><div class="grid"><label class="field"><span>Nome</span><input class="input" name="nome" value="' + esc(V.S.org.nome) + '"></label>' +
         '<div class="field"><span>Logo (aparece no canto, como referência da instituição)</span><div class="row"><div class="inst" style="padding:8px 14px">' + logoInst() + '</div><label class="btn">' + ic('subir') + 'Trocar logo<input type="file" accept="image/*" hidden data-logo></label>' + (V.S.org.logo ? '<button class="btn ghost" data-padrao>Usar padrão</button>' : '') + '</div></div>' +
@@ -499,7 +515,7 @@
     c.querySelector('[data-teste]').onclick = function () {
       guardar(); if (!V.eu.email) { V.toast('Cadastre seu e-mail em Meu perfil.'); return; }
       res.innerHTML = '<span class="typing"><i></i><i></i><i></i></span>';
-      V.AUTO.enviar({ para: [V.eu.email], assunto: '[VISION] Teste de envio automático', corpo: 'Olá, ' + V.eu.nome.split(' ')[0] + '.\n\nEste é um teste do envio automático de cobranças do VISION (' + V.S.org.nome + '). Se você recebeu, está tudo certo.\n\n— VISION' })
+      V.AUTO.enviar({ tipo: 'teste', para: [V.eu.email], assunto: '[VISION] Teste de envio automático', corpo: 'Olá, ' + V.eu.nome.split(' ')[0] + '.\n\nEste é um teste do envio automático de cobranças do VISION (' + V.S.org.nome + '). Se você recebeu, está tudo certo.\n\n— VISION' })
         .then(function () { res.innerHTML = '<span style="color:var(--ok);font-weight:700">Teste enviado para ' + esc(V.eu.email) + '.</span>'; })
         .catch(function (e) { res.innerHTML = '<span style="color:var(--bad)">' + esc(e.message) + '</span>'; });
     };
@@ -541,7 +557,7 @@
   function sairDemo() { try { if (V.PUBLICO) sessionStorage.setItem('vision-fora-demo', '1'); sessionStorage.removeItem('vision-modo'); sessionStorage.removeItem(SESSAO); } catch (e) { /* ok */ } location.hash = ''; location.reload(); }
   V.sairDemo = sairDemo;
 
-  var DEMO_VERSAO = 6; // muda quando a demonstração muda: a base de demonstração é recriada
+  var DEMO_VERSAO = 7; // muda quando a demonstração muda: a base de demonstração é recriada
   function demo() {
     V.S = V.estadoVazio(); V.S.org.nome = 'Hospital São Francisco'; V.S.demo = true;
     var mk = function (nome, papel, cargo, setor, chefe, email) { return { id: V.uid(), nome: nome, papel: papel, cargo: cargo, setor: setor, chefeId: chefe || '', email: email, ativo: true, criadoEm: new Date().toISOString() }; };
@@ -588,7 +604,7 @@
         tk(p3, 'Integrar laboratório e imagem ao prontuário', a3, 40, 'andamento', 25, 'alta', -20, -6)
       ];
       /* planejamento estratégico do exemplo: tudo encadeado (eixo → objetivo BSC → KPI do setor → projeto → ação) */
-      var est = V.ESTR.construir(V.ESTR.EXEMPLO, V.ESTR.vazio()); est.exemplo = false; V.S.config.estrategia = est; V.S.config.demoVersao = DEMO_VERSAO;
+      var est = V.ESTR.construir(V.ESTR.EXEMPLO, V.ESTR.vazio()); est.exemplo = false; V.S.config.estrategia = est; V.S.config.demoVersao = DEMO_VERSAO; V.S.config.financeiro = V.FIN.demo();
       var K = function (n) { return V.ESTR.kpiPorNome(est, n).id; };
       p1.kpiIds = [K('Requisitos ONA nível 2 atendidos'), K('Taxa de quedas por 1.000 pacientes-dia'), K('Adesão à higiene das mãos'), K('Erros de dispensação por 10 mil doses'), K('Profissionais treinados em segurança do paciente')];
       p2.kpiIds = [K('Tempo porta-médico (mediana)'), K('Atendimentos com classificação de risco Manchester')];

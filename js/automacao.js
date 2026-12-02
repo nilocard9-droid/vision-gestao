@@ -30,7 +30,35 @@
   /* envia um e-mail pelo EmailJS. O modelo (template) do EmailJS deve usar as variáveis
      {{to_email}}, {{cc_email}}, {{subject}}, {{message}}, {{from_name}} e {{reply_to}}. */
   /* pdf (opcional) = { nome, dataUrl }: vai como anexo variável do EmailJS (parâmetro pdf_briefing, nome {{pdf_nome}}) */
+  /* ===== central de e-mails automáticos: o que sai sozinho, para quem, liga/desliga e registro ===== */
+  A.TIPOS = [
+    { id: 'cobranca', nome: 'Cobrança de ações sem atualização ou atrasadas', quando: 'Rotina diária, conforme as regras de cobrança', para: 'Responsável pela ação (cópia ao líder, se marcado)', auto: true },
+    { id: 'vencimento', nome: 'Aviso de data limite chegando', quando: 'Dias antes do vencimento (regras de cobrança)', para: 'Responsável pela ação', auto: true },
+    { id: 'atrasoDiretoria', nome: 'Aviso de atraso à Diretoria', quando: 'Quando ações vencem sem justificativa', para: 'Diretores', auto: true },
+    { id: 'justificativa', nome: 'Justificativa de atraso registrada', quando: 'Quando o líder registra justificativa e nova data', para: 'Responsável e Diretoria', auto: true },
+    { id: 'aprovacao', nome: 'Pedido de validação (selo da Direção)', quando: 'Coordenador cria projeto ou ação que precisa de selo', para: 'Diretores', auto: true },
+    { id: 'decisao', nome: 'Resultado da validação', quando: 'Diretor valida ou recusa', para: 'Quem pediu', auto: true },
+    { id: 'parecer', nome: 'Parecer da Direção (com PDF)', quando: 'Diretor registra parecer numa ação', para: 'Líder do projeto e responsável pela ação', auto: true },
+    { id: 'briefing', nome: 'Briefing de projeto ou ação nova (com PDF)', quando: 'Projeto ou ação criada', para: 'Equipe do projeto / responsável', auto: true },
+    { id: 'ia', nome: 'E-mails pedidos ao VISION IA', quando: 'Quando você pede “envie” no VISION IA', para: 'Quem você indicar', auto: true },
+    { id: 'convite', nome: 'Convite de acesso (senha provisória)', quando: 'Só quando um gestor manda (Equipe › Membros)', para: 'A pessoa convidada', auto: false },
+    { id: 'manual', nome: 'Envios manuais (botões E-mail, PDF)', quando: 'Quando alguém clica em enviar', para: 'Quem a pessoa escolher', auto: false }
+  ];
+  A.ligado = function (tipo) { var a = cfg().auto || {}; return !tipo || a[tipo] !== false; };
+  function registrarEnvio(msg, ok, erro) {
+    try {
+      var c = V.S.config.envio; if (!c) return;
+      c.registro = c.registro || [];
+      c.registro.unshift({ em: new Date().toISOString(), tipo: msg.tipo || 'outro', para: [].concat(msg.para || []).filter(Boolean).length, destino: [].concat(msg.para || []).filter(Boolean).slice(0, 3).join(', '), assunto: String(msg.assunto || '').slice(0, 140), ok: !!ok, erro: erro ? String(erro).slice(0, 160) : '', por: V.eu ? V.eu.id : '' });
+      if (c.registro.length > 300) c.registro.length = 300;
+      V.salvar();
+    } catch (e) { /* registro é auxiliar */ }
+  }
   A.enviar = function (msg, pdf) {
+    if (msg && msg.tipo && !A.ligado(msg.tipo)) return Promise.reject(new Error('Este tipo de e-mail automático está desligado (Configurações › E-mails e cobranças).'));
+    return enviarDe(msg, pdf).then(function (r) { registrarEnvio(msg || {}, true); return r; }, function (e) { if (A.configurado() && !V.modoDemo) registrarEnvio(msg || {}, false, e && e.message); throw e; });
+  };
+  function enviarDe(msg, pdf) {
     var c = cfg();
     if (!A.configurado()) return Promise.reject(new Error('Envio automático não configurado (Configurações › E-mails e cobranças).'));
     if (V.modoDemo) return Promise.reject(new Error(V.PUBLICO ? 'Envio de e-mails desligado neste ambiente.' : 'Na demonstração os e-mails não são enviados.'));
@@ -93,7 +121,7 @@
         var u = V.usuario(rid), ts = porResp[rid], base = V.emailModelo(rid, ts), chefe = V.usuario(u.chefeId);
         base.cc = c.copiaChefe && chefe && chefe.email ? [chefe.email] : [];
         base.corpo += '\n\n—\nMensagem automática do VISION. Atualize suas ações no app para encerrar as cobranças.';
-        return textoIA(u, ts, base).then(function (msg) { return A.enviar(msg).then(function () { registrarCobranca(ts, msg, 'automático', V.eu ? V.eu.id : ''); enviados++; }); })
+        return textoIA(u, ts, base).then(function (msg) { return A.enviar(Object.assign({ tipo: 'cobranca' }, msg)).then(function () { registrarCobranca(ts, msg, 'automático', V.eu ? V.eu.id : ''); enviados++; }); })
           .catch(function (e) { falhas.push(u.nome + ': ' + e.message); });
       });
     }, Promise.resolve());
@@ -124,14 +152,14 @@
           corpo: 'Olá, ' + u.nome.split(' ')[0] + '.\n\nA data limite ' + (ts.length === 1 ? 'desta ação venceu' : 'destas ações venceu') + ' sem conclusão:\n\n' +
             ts.map(function (t) { var p = V.projeto(t.projetoId); return '• ' + t.titulo + (p ? ' (projeto ' + p.nome + ')' : '') + ' — responsável: ' + V.nome(t.responsavelId) + '\n  Criada em ' + V.data(V.iso(t.criadoEm)) + ' · data limite ' + V.data(t.prazo) + ' · ' + (t.progresso || 0) + '% concluído'; }).join('\n') +
             '\n\nA ação passou a constar como ATRASADA no VISION e fica bloqueada. Como líder do projeto, abra o VISION, entre na ação e registre, obrigatoriamente:\n1. a justificativa do atraso (alinhe com o responsável, em cópia);\n2. a nova data limite (ou a conclusão, se já foi feita).\n\nA justificativa registrada será enviada automaticamente ao responsável e à coordenação.\n\n— VISION · ' + (V.S.org.nome || '') };
-        return A.enviar(msg).then(function () { registrarCobranca(ts, msg, 'vencimento', V.eu.id); ts.forEach(function (t) { t.avisoVencimento = t.prazo; }); avisadas = avisadas.concat(ts); n++; }).catch(function () { /* tenta de novo na próxima verificação */ });
+        return A.enviar(Object.assign({ tipo: 'vencimento' }, msg)).then(function () { registrarCobranca(ts, msg, 'vencimento', V.eu.id); ts.forEach(function (t) { t.avisoVencimento = t.prazo; }); avisadas = avisadas.concat(ts); n++; }).catch(function () { /* tenta de novo na próxima verificação */ });
       });
     }, Promise.resolve()).then(function () {
       /* e-mail separado aos gestores: aviso do atraso para cobrarem o líder */
       var gest = V.S.usuarios.filter(function (g) { return g.ativo !== false && (g.papel === 'gestor' || g.papel === 'admin') && g.email; }).map(function (g) { return g.email; });
       if (!avisadas.length || !gest.length) return;
       var lideres = {}; avisadas.forEach(function (t) { var l = V.liderDaAcao(t); (lideres[l] = lideres[l] || []).push(t); });
-      return A.enviar({ para: gest, assunto: '[VISION] Aviso de atraso: ' + avisadas.length + ' ação(ões) com data limite vencida — cobrar os líderes',
+      return A.enviar({ tipo: 'atrasoDiretoria', para: gest, assunto: '[VISION] Aviso de atraso: ' + avisadas.length + ' ação(ões) com data limite vencida — cobrar os líderes',
         corpo: 'Gestão,\n\nAs ações abaixo venceram sem conclusão. Os líderes de projeto já receberam a cobrança para registrar a justificativa e a nova data limite no VISION. Acompanhe e cobre os líderes:\n\n' +
           Object.keys(lideres).map(function (l) {
             return 'LÍDER: ' + V.nome(l) + ((V.usuario(l) || {}).email ? ' (' + V.usuario(l).email + ')' : '') + '\n' + lideres[l].map(function (t) { var p = V.projeto(t.projetoId); return '  • ' + t.titulo + (p ? ' — projeto ' + p.nome : '') + '\n    responsável: ' + V.nome(t.responsavelId) + ' · criada em ' + V.data(V.iso(t.criadoEm)) + ' · data limite ' + V.data(t.prazo) + ' · ' + (t.progresso || 0) + '% concluído'; }).join('\n');
@@ -145,7 +173,7 @@
     var p = V.projeto(t.projetoId), resp = V.usuario(t.responsavelId) || {};
     var ids = [t.responsavelId, t.criadorId, p && p.chefeId, resp.chefeId].filter(function (x, i, a) { return x && x !== V.eu.id && a.indexOf(x) === i; });
     var mails = ids.map(function (x) { return (V.usuario(x) || {}).email; }).filter(Boolean); if (!mails.length) return;
-    A.enviar({ para: mails, assunto: '[VISION] Justificativa de atraso: ' + t.titulo,
+    A.enviar({ tipo: 'justificativa', para: mails, assunto: '[VISION] Justificativa de atraso: ' + t.titulo,
       corpo: V.nome(V.eu.id) + ' registrou a justificativa do atraso da ação "' + t.titulo + '"' + (p ? ' (projeto ' + p.nome + ')' : '') + '.\n\n' +
         'Criada em: ' + V.data(V.iso(t.criadoEm)) + '\nData limite vencida: ' + V.data(reg.prazoAnterior) + '\n' + (reg.concluida ? 'Situação: concluída com atraso.' : 'Nova data limite: ' + V.data(reg.novoPrazo)) +
         '\n\nJustificativa:\n' + reg.justificativa + '\n\nHistórico completo no VISION (ação › Atualizações).\n\n— VISION' })

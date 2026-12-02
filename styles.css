@@ -835,3 +835,34 @@ tr.clicavel { cursor: pointer; } tr.clicavel:hover td { background: var(--surfac
 .estr-cab .tabs a::after { display: none !important; }
 .estr-cab .estr-botoes { justify-content: flex-start; }
 @media (max-width: 700px) { .estr-cab .tabs { width: 100%; } .estr-cab .tabs a { flex: 1 1 auto; justify-content: center; padding: 8px 10px; font-size: 13px; } }
+
+/* ===== painel financeiro ===== */
+.fin-guia { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; text-align: left; margin-top: 12px; }
+.fin-passo { display: flex; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.fin-passo > span { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: linear-gradient(180deg, #D9B57A, #B88A4A); color: #10324B; }
+.fin-passo b { display: flex; gap: 6px; align-items: center; } .fin-passo small { display: block; color: var(--ink-2); margin-top: 3px; line-height: 1.4; }
+.fin-per { gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.fin-grupo h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 16px; } .fin-grupo + .fin-grupo { margin-top: 12px; }
+.fin-dre td, .fin-dre th { white-space: nowrap; font-size: 12.5px; } .fin-dre td:first-child { position: sticky; left: 0; background: var(--surface); z-index: 1; min-width: 220px; }
+.fin-dre .fin-forte td { font-weight: 700; background: var(--surface-2); } .fin-dre .fin-total td { font-weight: 800; background: color-mix(in srgb, var(--ouro) 22%, var(--surface)); }
+.fin-dre .fin-sub td { color: var(--ink-2); font-size: 12px; } .fin-dre .fin-sub td:first-child { padding-left: 22px; }
+.fin-dre .fin-ind td { color: var(--ouro); font-weight: 700; }
+.fin-wb-topo { border-left: 5px solid var(--ouro); margin-bottom: 12px; }
+.fin-wb-info { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13.5px; color: var(--ink-2); }
+.fin-wb-grade { max-height: 55vh; overflow: auto; } .fin-wb-grade td, .fin-wb-grade th { white-space: nowrap; font-size: 12.5px; }
+.fin-pedir { margin-top: 12px; border-left: 5px solid var(--azul, #164C72); }
+.fin-arrastando { outline: 3px dashed var(--ouro); outline-offset: 6px; border-radius: 14px; }
+
+/* limite de atuação no cadastro */
+.lim { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--surface-2); }
+.lim-t { font-weight: 700; display: flex; gap: 6px; align-items: center; margin-bottom: 8px; color: var(--ouro); }
+.lim-g { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.lim-b b { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; } .lim-b ul { margin: 4px 0 0; padding-left: 16px; font-size: 13px; line-height: 1.45; }
+.lim-b.ve b { color: #4F8FC0; } .lim-b.faz b { color: var(--ok); } .lim-b.nao b { color: var(--bad); }
+
+/* interruptor */
+.switch { position: relative; display: inline-block; width: 40px; height: 22px; } .switch input { opacity: 0; width: 0; height: 0; }
+.switch span { position: absolute; inset: 0; border-radius: 22px; background: var(--line); transition: .2s; cursor: pointer; }
+.switch span::before { content: ''; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; border-radius: 50%; background: #fff; transition: .2s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.switch input:checked + span { background: var(--ok); } .switch input:checked + span::before { transform: translateX(18px); } .switch input:disabled + span { opacity: .5; cursor: not-allowed; }
+[data-central] h2 { display: flex; align-items: center; gap: 8px; }

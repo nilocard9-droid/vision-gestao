@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   var V = window.V, K = V.SKILLS = {};
-  var KWP = 'anthropics/knowledge-work-plugins (Apache-2.0)', PM = 'phuryn/pm-skills (MIT)', AR = 'alirezarezvani/claude-skills (MIT)', CL = 'método clássico de gestão';
+  var FSV = 'anthropics/financial-services (Apache-2.0)', KWP = 'anthropics/knowledge-work-plugins (Apache-2.0)', PM = 'phuryn/pm-skills (MIT)', AR = 'alirezarezvani/claude-skills (MIT)', CL = 'método clássico de gestão';
 
   /* id, nome, grupo, quando usar, gatilhos (regex), instruções, referência */
   var BASE = [
@@ -199,7 +199,19 @@
       'Dimensões, perguntas fechadas (escala 1 a 5) e abertas, anonimato com grupo mínimo de 5, plano de coleta, leitura por tema, plano de ação. Sem respostas coletadas, entregue só o instrumento. Nunca identifique pessoas.', AR],
     ['plano-comunicacao', 'Plano de comunicação', 'Pessoas e comunicação', 'Quem precisa saber o quê, quando e por onde.', /plano de comunica/i,
       'Tabela: público, objetivo, mensagem, canal, frequência, responsável, momento, medida de alcance. Ordem: líderes antes das equipes. Perguntas difíceis com resposta baseada em fato.', KWP],
-    ['analise-variacao', 'Análise de variação (orçado × realizado)', 'Estratégia', 'Explicar desvios com a conta.', /or[cç]ado|desvio or[cç]|varia[cç][aã]o (or[cç]|de custo)|custo/i,
+    ['planilha-excel', 'Planilha Excel no padrão VISION', 'Finanças e Excel', 'Entregar planilha nova, bem organizada.', /planilha|excel|xlsx|tabela din[aâ]mica/i,
+      'Entregue em vision-planilha (o VISION aplica capa, cabeçalho, filtros, cores de status e barras). Regras de layout: 1) uma aba por assunto, nome curto; 2) primeira linha = cabeçalho, sem células mescladas e sem linhas em branco no meio; 3) números como número (nunca "R$ 1.000" em texto); percentual como número de 0 a 100 com "(%)" no cabeçalho; datas AAAA-MM-DD; 4) colunas de status com palavras padrão (Concluída, Atrasada, No prazo, Favorável, Desfavorável) para colorir; 5) premissas e entradas numa aba "Premissas", cálculos em outra; 6) linha TOTAL no fim quando somar fizer sentido; 7) aba "Conferência" quando houver totais que precisam bater (ex.: soma das abas = total geral). Nunca invente valor: célula sem dado fica vazia e a lista do que falta vai na resposta.', FSV],
+    ['analisar-planilha', 'Analisar planilha anexada', 'Finanças e Excel', 'Entender, conferir e resumir um Excel recebido.', /(analis|confer|resum|limp).{0,30}(planilha|excel)|planilha anexa/i,
+      'Ordem: 1) estrutura: abas, colunas, linhas, período coberto; 2) qualidade dos dados: vazios, duplicados, números como texto, datas inconsistentes, totais que não batem (cite aba e linha); 3) o que os números mostram: totais, maiores itens (Pareto), tendência mês a mês, fora do padrão; 4) perguntas que os dados não respondem; 5) proponha 1 a 3 planilhas derivadas e, se pedido, entregue em vision-planilha. Só números da planilha.', FSV],
+    ['dre-gerencial', 'DRE gerencial hospitalar', 'Finanças e Excel', 'Montar ou ler a DRE do hospital.', /\bdre\b|demonstra[cç][aã]o do resultado|resultado operacional/i,
+      'Estrutura: receita bruta por fonte (SUS, convênios, particular) → (−) glosas e impostos → receita líquida → (−) custos assistenciais (pessoal assistencial, materiais e medicamentos, serviços médicos, apoio diagnóstico) → resultado bruto → (−) despesas operacionais → resultado operacional. Indicadores: margem operacional = resultado ÷ receita líquida; índice de glosas = glosas ÷ receita bruta; custo por paciente-dia quando houver censo. Compare com orçado e mês anterior; explique só com dados do Painel Financeiro ou da planilha.', KWP],
+    ['fluxo-caixa', 'Fluxo de caixa', 'Finanças e Excel', 'Projeção de caixa por semana ou mês.', /fluxo de caixa|caixa (projetad|semanal|mensal)|capital de giro/i,
+      'Tabela por período: saldo inicial, entradas (por fonte e prazo de recebimento de cada convênio), saídas (folha, fornecedores, impostos, investimentos), saldo final, saldo mínimo exigido e folga. Separe realizado de projetado; premissas na aba Premissas (prazo médio de recebimento, sazonalidade). Sinalize semanas abaixo do mínimo. Sem saldo inicial informado, peça; não invente.', FSV],
+    ['gestao-glosas', 'Gestão de glosas', 'Finanças e Excel', 'Reduzir e recuperar glosas.', /glosa/i,
+      'Análise: glosas por convênio, motivo, setor e profissional; Pareto (80/20); taxa de recurso e recuperação; prazo de recurso por convênio. Plano: causa raiz por motivo (cadastro, autorização, documentação, tabela), ação preventiva, responsável, prazo, meta mensal do índice de glosas ligada ao KPI do Planejamento. Use só os valores informados.', CL],
+    ['orcamento-anual', 'Orçamento anual (base e premissas)', 'Finanças e Excel', 'Construir o orçamento do ano.', /or[cç]amento (anual|do ano|base)|budget/i,
+      'Premissas primeiro (volume de atendimentos, ticket por fonte, reajuste de convênios, dissídio, inflação de materiais), depois receita por fonte e centro de custo, custos e despesas por conta, mês a mês com sazonalidade, e cenários (base, conservador, otimista). Saída no formato de lançamentos do VISION (Mês, Grupo, Conta, Centro de custo, Orçado) para importar no Painel Financeiro. Premissas que faltam viram perguntas.', CL],
+    ['analise-variacao', 'Análise de variação (orçado × realizado)', 'Finanças e Excel', 'Explicar desvios com a conta.', /or[cç]ado|desvio or[cç]|varia[cç][aã]o (or[cç]|de custo)|custo/i,
       'Tabela: item, orçado, realizado, desvio absoluto e %, favorável ou desfavorável, causa (preço, volume, mix, prazo) só se houver registro, ação. Mostre a fórmula. Sem dado financeiro, liste o que precisa ser enviado.', KWP]
   ].map(function (a) { return { id: a[0], nome: a[1], grupo: a[2], quando: a[3], gat: a[4], instr: a[5], fonte: a[6] }; });
 
@@ -209,7 +221,7 @@
     var c = (V.S && V.S.config) || {}, inst = Array.isArray(c.skills) ? c.skills.filter(function (s) { return s && s.id && s.texto; }) : [], paus = c.skillsPausadas || [];
     return inst.concat((V.SKILLS_GITHUB || []).filter(function (b) { return !inst.some(function (s) { return s.id === b.id; }); }).map(function (b) { return Object.assign({ incluida: true, ativa: paus.indexOf(b.id) < 0 }, b); }));
   };
-  K.ativas = function () { return BASE.concat(K.externas().filter(function (s) { return s.ativa !== false; }).map(function (s) { return { id: s.id, nome: s.nome, grupo: 'Do GitHub (em inglês)', quando: s.quando || '', instr: s.texto, fonte: s.repo + ' (' + (s.licenca || 'sem licença informada') + ')', externa: true }; })); };
+  K.ativas = function () { return BASE.concat(K.externas().filter(function (s) { return s.ativa !== false; }).map(function (s) { return { id: s.id, nome: s.nome, grupo: s.grupo ? 'GitHub · ' + s.grupo + ' (em inglês)' : 'Do GitHub (em inglês)', quando: s.quando || '', instr: s.texto, fonte: s.repo + ' (' + (s.licenca || 'sem licença informada') + ')', externa: true }; })); };
   K.porId = function (id) { return K.ativas().find(function (s) { return s.id === id; }) || null; };
   /* escolhe até 2 skills internas pelo pedido; as de terceiros só entram quando a pessoa escolhe ou a IA pede */
   K.detectar = function (texto) { return BASE.filter(function (s) { return s.gat.test(texto || ''); }).slice(0, 2); };

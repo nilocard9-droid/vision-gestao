@@ -184,6 +184,18 @@
     coordenador: { nivel: 2, nome: 'Coordenador', desc: 'Acesso só aos seus projetos e ações; cria projetos que aguardam a validação da direção' },
     colaborador: { nivel: 1, nome: 'Colaborador', desc: 'Acesso às suas ações e aos projetos em que participa; não cria projetos' }
   };
+  /* limite de atuação de cada nível (o servidor aplica as mesmas regras) */
+  V.LIMITES = {
+    admin: { ve: ['Tudo de todos: projetos, ações, reuniões, Planejamento Estratégico e Painel Financeiro'], faz: ['Tudo o que o Diretor faz', 'Cadastra pessoas e define o nível de acesso', 'Configura IA, e-mails, backup e auditoria'], nao: ['Não altera o próprio nível'] },
+    gestor: { ve: ['Tudo de todos: projetos, ações, reuniões, Planejamento Estratégico e Painel Financeiro'], faz: ['Cria projetos sem precisar de validação', 'Valida (dá o selo) nos projetos dos coordenadores', 'Registra parecer nas ações dos outros: vai por e-mail ao líder do projeto e ao responsável', 'Edita o Planejamento Estratégico e o financeiro'], nao: ['Não altera cadastros de administradores'] },
+    coordenador: { ve: ['Só os projetos em que está (chefe, coordenador ou participante) e as ações deles', 'O Planejamento Estratégico (leitura)'], faz: ['Cria projetos — ficam aguardando o selo da Direção', 'Cria e cobra ações dos seus projetos e da sua equipe', 'Lança medição dos KPIs pelos quais responde'], nao: ['Não vê projetos de outras áreas', 'Não vê o Painel Financeiro', 'Não registra parecer da Direção'] },
+    colaborador: { ve: ['Só as próprias ações e os projetos de que participa'], faz: ['Atualiza o andamento e anexa evidências nas suas ações', 'Recebe pareceres e cobranças por e-mail'], nao: ['Não cria projetos', 'Não vê ações de outras pessoas', 'Não vê o Painel Financeiro'] }
+  };
+  V.limiteHtml = function (papel) {
+    var l = V.LIMITES[papel]; if (!l) return '';
+    var bloco = function (t, cls, itens) { return '<div class="lim-b ' + cls + '"><b>' + t + '</b><ul>' + itens.map(function (x) { return '<li>' + V.esc(x) + '</li>'; }).join('') + '</ul></div>'; };
+    return '<div class="lim"><div class="lim-t">' + V.ic('escudo', 'ic-sm') + 'Limite de atuação — ' + V.esc(V.PAPEIS[papel].nome) + '</div><div class="lim-g">' + bloco('Vê', 've', l.ve) + bloco('Pode', 'faz', l.faz) + bloco('Não pode', 'nao', l.nao) + '</div></div>';
+  };
   V.STATUS = [
     { id: 'afazer', nome: 'A fazer', cls: 'b-info' },
     { id: 'andamento', nome: 'Em andamento', cls: 'b-gold' },

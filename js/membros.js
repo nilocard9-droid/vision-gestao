@@ -137,7 +137,7 @@
           var senha = M.gerarSenha(), validade = new Date(Date.now() + DIAS_VALIDADE * 864e5).toISOString();
           var antes = { senhaHash: u.senhaHash, sal: u.sal };
           return V.definirSenha(u, senha).then(function () {
-            return V.AUTO.enviar({ para: u.email, assunto: '[VISION] Seu acesso — senha provisória e credenciamento', corpo: textoConvite(u, senha, validade) });
+            return V.AUTO.enviar({ tipo: 'convite', para: u.email, assunto: '[VISION] Seu acesso — senha provisória e credenciamento', corpo: textoConvite(u, senha, validade) });
           }).then(function () {
             u.senhaProvisoria = true; u.provisoriaAte = validade; u.credenciadoEm = null;
             u.convite = { status: 'enviado', enviadoEm: new Date().toISOString(), porId: V.eu.id, envios: ((u.convite && u.convite.envios) || 0) + 1 };

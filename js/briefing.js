@@ -139,9 +139,9 @@
   BR.novoProjeto = function (p) { if (filaP.indexOf(p.id) < 0) filaP.push(p.id); agendar(); };
   function podeAuto(chave) { var e = V.AUTO.cfg(); return e[chave] && V.AUTO.configurado() && !V.modoDemo; }
   function enviarComPdf(msg, pdf) {
-    return V.AUTO.enviar(msg, pdf).catch(function (e) {
+    return V.AUTO.enviar(Object.assign({ tipo: 'briefing' }, msg), pdf).catch(function (e) {
       if (!pdf) throw e; // tenta de novo sem anexo (limite do plano EmailJS)
-      return V.AUTO.enviar(Object.assign({}, msg, { corpo: msg.corpo + '\n\n(O PDF não pôde ser anexado; o briefing completo está no VISION.)' }), null);
+      return V.AUTO.enviar(Object.assign({ tipo: 'briefing' }, msg, { corpo: msg.corpo + '\n\n(O PDF não pôde ser anexado; o briefing completo está no VISION.)' }), null);
     });
   }
   function despachar() {
