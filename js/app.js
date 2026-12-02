@@ -55,7 +55,7 @@
     var lista = V.$('[data-lista]'), busca = V.$('[data-busca]');
     function desenhar() {
       var q = busca.value.toLowerCase();
-      lista.innerHTML = us.filter(function (u) { return !q || u.nome.toLowerCase().indexOf(q) >= 0; }).map(function (u) { return '<button type="button" data-u="' + u.id + '" aria-pressed="' + (u.id === sel) + '">' + V.avatar(u.id, 'sm') + '<span><b>' + esc(u.nome) + '</b><small>' + esc(V.PAPEIS[u.papel].nome) + (u.cargo ? ' · ' + esc(u.cargo) : '') + '</small></span></button>'; }).join('');
+      lista.innerHTML = us.filter(function (u) { return !q || u.nome.toLowerCase().indexOf(q) >= 0; }).map(function (u) { return '<button type="button" data-u="' + u.id + '" aria-pressed="' + (u.id === sel) + '">' + V.avatar(u.id, 'sm') + '<span><b>' + esc(u.nome) + '</b><small>' + esc(V.nomeNivel(u)) + (u.cargo ? ' · ' + esc(u.cargo) : '') + '</small></span></button>'; }).join('');
       V.$$('[data-u]', lista).forEach(function (b) { b.onclick = function () { sel = b.dataset.u; desenhar(); if (!(V.PUBLICO && V.modoDemo)) V.$('[name=senha]').focus(); }; });
     }
     busca.oninput = desenhar; desenhar();
@@ -110,7 +110,7 @@
     return '<a class="rail-brand" href="#/painel" aria-label="VISION — Gestão Empresarial — página inicial" title="Página inicial"><img class="logo-light" src="img/logo-hsf.png" alt="Hospital São Francisco"><img class="logo-dark" src="img/logo-hsf-dark.png" alt=""></a><p class="rail-title"><b>VISION</b> — Gestão Empresarial</p>' +
       '<nav class="rail-nav" aria-label="Menu principal"><h2>Gestão</h2>' + MENU.filter(function (m) { return (!m.aprov || V.eu.papel !== 'colaborador') && (!m.dir || V.ehGestor()); }).map(function (m) { var na = m.aprov ? V.APROV.contagem() : 0; return (m.id === 'ia' ? '<h2>Inteligência</h2>' : '') + '<a href="#/' + m.id + '" data-nav="' + m.id + '" class="' + (m.cls || '') + '">' + ic(m.ic) + '<span>' + m.nome + '</span>' + (m.badge && n ? '<span class="badge b-count">' + n + '</span>' : '') + (na ? '<span class="badge b-count" style="background:var(--warn)">' + na + '</span>' : '') + '</a>'; }).join('') +
       '<h2>Sistema</h2><a href="#/config" data-nav="config">' + ic('config') + '<span>Configurações</span></a></nav>' +
-      '<div class="rail-user">' + V.avatar(V.eu.id) + '<div class="who"><b>' + esc(V.eu.nome) + '</b><small>' + esc(V.PAPEIS[V.eu.papel].nome) + '</small></div><button class="icon-btn" data-sair aria-label="Sair" title="Sair">' + ic('sair') + '</button></div>';
+      '<div class="rail-user">' + V.avatar(V.eu.id) + '<div class="who"><b>' + esc(V.eu.nome) + '</b><small>' + esc(V.nomeNivel(V.eu)) + '</small></div><button class="icon-btn" data-sair aria-label="Sair" title="Sair">' + ic('sair') + '</button></div>';
   }
   function montarCasca() {
     app.innerHTML = (V.modoDemo && !V.PUBLICO ? '<div class="faixa-demo">' + ic('raio', 'ic-sm') + '<b>Modo demonstração</b><span>dados fictícios, separados da base real</span><button class="btn sm" data-sair-demo2>Sair da demonstração</button></div>' : '') + '<div class="shell"><aside class="rail" data-rail>' + navHtml() + '</aside><main class="main" id="main" tabindex="-1"></main></div>' +
@@ -307,7 +307,7 @@
         };
         if (!tiraOrg && !tiraEu) return Promise.resolve(aplicar());
         return IA.pedirSenhaChave('Você vai ' + ((tiraOrg && !v) || (tiraEu && !ve) ? 'tirar' : 'trocar') + ' a chave ' + (tiraOrg ? 'da instituição' + (tiraEu ? ' e a sua chave pessoal' : '') : 'pessoal') + '. Digite a senha para confirmar.').then(function (ok) {
-          if (ok) return aplicar();
+          if (ok) { if (tiraOrg && !v) IA.esquecerLocal(); return aplicar(); }
           if (inOrg) inOrg.value = IA.mascara(ia.chaves[ia.provedor]); inEu.value = IA.mascara((V.eu.chaves || {})[V.eu.provedor]); resumo(); V.toast('A chave foi mantida.'); return false;
         });
       }
@@ -558,7 +558,7 @@
   function sairDemo() { try { if (V.PUBLICO) sessionStorage.setItem('vision-fora-demo', '1'); sessionStorage.removeItem('vision-modo'); sessionStorage.removeItem(SESSAO); } catch (e) { /* ok */ } location.hash = ''; location.reload(); }
   V.sairDemo = sairDemo;
 
-  var DEMO_VERSAO = 11; // muda quando a demonstração muda: a base de demonstração é recriada
+  var DEMO_VERSAO = 12; // muda quando a demonstração muda: a base de demonstração é recriada
   var demoReal = null;
   /* (conteúdo interno removido) */
   function demoPadrao() {
@@ -573,7 +573,8 @@
     var a2 = mk('Carlos Mendes', 'colaborador', 'Médico plantonista', 'Assistencial', c1.id, 'carlos@exemplo.com');
     var a3 = mk('Beatriz Ramos', 'admin', 'Analista de TI', 'TI', c3.id, 'ti@exemplo.com');
     var a4 = mk('Tiago Alves', 'colaborador', 'Farmacêutico', 'Assistencial', c2.id, 'farmacia@exemplo.com');
-    var us = [dir, ges, c1, c2, c3, a1, a2, a3, a4];
+    var glo = mk('Acesso Global de Testes', 'gestor', 'Conta de testes: vê e faz tudo (Diretor + TI)', 'Diretoria', '', 'testes@exemplo.com'); glo.global = true;
+    var us = [glo, dir, ges, c1, c2, c3, a1, a2, a3, a4];
     us.forEach(function (u, i) { u.cor = V.cores[i % V.cores.length]; });
     return Promise.all(us.map(function (u) { u.sal = 'vision-demo'; u.senhaHash = HASH_DEMO || 'demo'; return Promise.resolve(); })).then(function () {
       V.S.usuarios = us;
@@ -630,8 +631,11 @@
   function demo() { return !V.PUBLICO && demoReal ? demoReal() : demoPadrao(); }
 
   /* ================= início ================= */
+  /* a chave de IA fica guardada neste computador a cada gravação (demo e versão oficial) */
+  (function () { var s0 = V.salvar; V.salvar = function () { IA.guardarLocal(); return s0.apply(this, arguments); }; })();
   V.carregar().then(function () {
-    if (V.modoDemo && (!V.S.usuarios.length || (V.S.config || {}).demoVersao !== DEMO_VERSAO)) { demo().then(function () { telaLogin(); if (!V.PUBLICO) V.toast('Demonstração pronta. Senha dos usuários: a mesma da demonstração.'); }); return; }
+    if (IA.restaurarLocal()) V.salvar();
+    if (V.modoDemo && (!V.S.usuarios.length || (V.S.config || {}).demoVersao !== DEMO_VERSAO)) { demo().then(function () { if (IA.restaurarLocal()) V.salvar(); telaLogin(); if (!V.PUBLICO) V.toast('Demonstração pronta. Senha dos usuários: a mesma da demonstração.'); }); return; }
     if (!V.S.usuarios.length) { telaPrimeiroAcesso(); return; }
     var id = null; try { id = sessionStorage.getItem(SESSAO); } catch (e) { /* ok */ }
     var u = id && V.usuario(id);

@@ -30,6 +30,22 @@
     });
   };
   /* alguma chave que existia some ou muda? */
+  /* chave guardada neste computador: sobrevive à recriação da demonstração e vale para a demo e para a versão oficial.
+     Só guarda chave real (no servidor o navegador recebe a chave mascarada ••••, que não é guardada). Tirar a chave com senha apaga esta cópia. */
+  var LOCAL = 'vision-ia-chave';
+  var real = function (c) { return typeof c === 'string' && c.length > 12 && c.indexOf('••••') !== 0; };
+  IA.guardarLocal = function () {
+    try { var c = V.S && V.S.config && V.S.config.ia; if (!c || !c.chaves) return; var ks = {}; Object.keys(c.chaves).forEach(function (k) { if (real(c.chaves[k])) ks[k] = c.chaves[k]; }); if (!Object.keys(ks).length) return;
+      localStorage.setItem(LOCAL, JSON.stringify({ provedor: c.provedor, chaves: ks, modelos: c.modelos || {} })); } catch (e) { /* sem armazenamento */ }
+  };
+  IA.restaurarLocal = function () {
+    try { var c = V.S && V.S.config && V.S.config.ia; if (!c) return false; c.chaves = c.chaves || {};
+      if (Object.keys(c.chaves).some(function (k) { return c.chaves[k]; })) return false; // já tem chave (ou o servidor tem, mascarada)
+      var g = JSON.parse(localStorage.getItem(LOCAL) || 'null'); if (!g || !g.chaves) return false;
+      Object.keys(g.chaves).forEach(function (k) { if (real(g.chaves[k])) c.chaves[k] = g.chaves[k]; }); if (g.provedor && c.chaves[g.provedor]) c.provedor = g.provedor; c.modelos = Object.assign({}, c.modelos, g.modelos);
+      return true; } catch (e) { return false; }
+  };
+  IA.esquecerLocal = function () { try { localStorage.removeItem(LOCAL); } catch (e) { /* ok */ } };
   IA.perdeChave = function (antes, depois) { antes = antes || {}; depois = depois || {}; return Object.keys(antes).some(function (k) { return antes[k] && antes[k] !== (depois[k] || ''); }); };
   function conferirSenhaChave(senha) {
     if (V.SRV && V.SRV.ativo) return fetch('/api/chave-liberar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ senha: senha }) }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.erro || 'Senha incorreta.'); }); });

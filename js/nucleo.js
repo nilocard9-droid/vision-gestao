@@ -213,7 +213,8 @@
   V.nome = function (id) { var u = V.usuario(id); return u ? u.nome : '—'; };
   V.ehGestor = function (u) { u = u || V.eu; return !!u && u.papel === 'gestor'; }; // Diretor: gestão (projetos, ações, financeiro, validação)
   V.podeAdministrar = function (u) { u = u || V.eu; return !!u && (u.papel === 'gestor' || u.papel === 'admin'); }; // Diretor ou TI: cadastros e configurações
-  V.ehAdmin = function (u) { u = u || V.eu; return !!u && u.papel === 'admin'; };
+  V.ehAdmin = function (u) { u = u || V.eu; return !!u && (u.papel === 'admin' || (V.modoDemo && !!u.global)); }; // na demonstração, a conta de acesso global também é TI
+  V.nomeNivel = function (u) { return u && u.global && V.modoDemo ? 'Acesso global (testes)' : ((V.PAPEIS[u && u.papel] || {}).nome || ''); };
   /* subordinados diretos e indiretos (chefe → coordenados) */
   V.subordinados = function (id) {
     var out = [], fila = [id], visto = {};

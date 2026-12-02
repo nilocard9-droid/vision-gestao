@@ -670,7 +670,7 @@
         /* pessoas divididas por nível de acesso, em cartões (mesmo visual da escolha de nível no cadastro) */
         var NIV = [['ti', 'TI — administração do sistema', 'TI', function (u) { return u.papel === 'admin'; }, V.PAPEIS.admin], ['dir', 'Diretoria', 'Diretor', function (u) { return u.papel === 'gestor'; }, V.PAPEIS.gestor], ['coordenador', 'Coordenadores', 'Coordenador', function (u) { return u.papel === 'coordenador'; }, V.PAPEIS.coordenador], ['colaborador', 'Colaboradores', 'Colaborador', function (u) { return u.papel === 'colaborador'; }, V.PAPEIS.colaborador]];
         var cartao = function (u) {
-          var nivel = u.papel === 'admin' ? 'TI' : V.PAPEIS[u.papel].nome;
+          var nivel = u.global && V.modoDemo ? 'Acesso global (testes)' : u.papel === 'admin' ? 'TI' : V.PAPEIS[u.papel].nome;
           return '<div class="niv-card" data-user="' + u.id + '" style="cursor:' + (podeCad ? 'pointer' : 'default') + '">' + V.avatar(u.id, 'sm') + '<b>' + esc(u.nome) + '</b><span class="niv-tag niv-t-' + u.papel + '">' + esc(nivel) + '</span></div>';
         };
         c.innerHTML = '<p class="page-intro">Equipe por nível de acesso. Diretores veem toda a instituição; coordenadores, os seus projetos e ações; colaboradores, as próprias ações.' + (podeCad ? ' Clique em uma pessoa para editar.' : '') + '</p>' +
