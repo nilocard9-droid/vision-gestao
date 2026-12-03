@@ -50,7 +50,7 @@
 
     // gráficos
     var porStatus = V.STATUS.filter(function (s) { return s.id !== 'cancelada'; });
-    var gStatus = { tipo: 'rosca', centro: 'tarefas', rotulos: porStatus.map(function (s) { return s.nome; }), series: [{ nome: 'Ações', valores: porStatus.map(function (s) { return ts.filter(function (t) { return t.status === s.id; }).length; }), cores: ['#2C6FA3', '#B88A4A', '#D9A441', '#2F8A5F'] }] };
+    var gStatus = { tipo: 'rosca', centro: 'tarefas', rotulos: porStatus.map(function (s) { return s.nome; }), series: [{ nome: 'Ações', valores: porStatus.map(function (s) { return ts.filter(function (t) { return t.status === s.id; }).length; }), cores: ['#8A9BA8', '#2C6FA3', '#E0A526', '#2F8A5F'] }] };
     var pv = projs.slice(0, 8);
     var gProj = { tipo: 'empilhado', rotulos: pv.map(function (p) { return p.nome; }), series: [
       { nome: 'Concluídas', cor: '#2F8A5F', valores: pv.map(function (p) { return ts.filter(function (t) { return t.projetoId === p.id && t.status === 'concluida'; }).length; }) },
