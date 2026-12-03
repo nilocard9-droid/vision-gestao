@@ -55,17 +55,20 @@
   function pizza(spec) {
     var s0 = spec.series[0], vals = s0.valores.map(function (v) { return +v || 0; }), tot = vals.reduce(function (a, b) { return a + b; }, 0) || 1;
     var R = 90, r = spec.tipo === 'pizza' ? 0 : 56, cx = 110, cy = 105, a0 = -Math.PI / 2, g = '';
+    var lk = function (i) { var h = spec.links && spec.links[i]; return typeof h === 'string' && /^#\/[\w\/?=&%.-]*$/.test(h) ? h : ''; };
     vals.forEach(function (v, i) {
       if (!v) return; var a1 = a0 + 2 * Math.PI * v / tot, large = a1 - a0 > Math.PI ? 1 : 0, c = corOk(s0.cores && s0.cores[i], PALETA[i % PALETA.length]);
+      var ini = g.length;
       if (v === tot) { g += '<circle cx="' + cx + '" cy="' + cy + '" r="' + ((R + r) / 2) + '" fill="none" stroke="' + c + '" stroke-width="' + (R - r) + '"/>'; }
       else {
         var p = function (a, rr) { return (cx + rr * Math.cos(a)).toFixed(2) + ' ' + (cy + rr * Math.sin(a)).toFixed(2); };
         g += '<path d="M' + p(a0, R) + 'A' + R + ' ' + R + ' 0 ' + large + ' 1 ' + p(a1, R) + (r ? 'L' + p(a1, r) + 'A' + r + ' ' + r + ' 0 ' + large + ' 0 ' + p(a0, r) : 'L' + cx + ' ' + cy) + 'Z" fill="' + c + '" stroke="var(--surface)" stroke-width="2"><title>' + esc(spec.rotulos[i] + ': ' + fmt(v) + ' (' + Math.round(v * 100 / tot) + '%)') + '</title></path>';
       }
+      if (lk(i)) g = g.slice(0, ini) + '<a href="' + esc(lk(i)) + '" class="pz-link"><title>' + esc(spec.rotulos[i] + ': ' + fmt(v) + ' — clique para ver') + '</title>' + g.slice(ini) + '</a>';
       a0 = a1;
     });
     if (r) g += '<text x="' + cx + '" y="' + (cy + 2) + '" text-anchor="middle" style="font:600 30px var(--serif);fill:var(--ink)">' + fmt(tot) + '</text><text x="' + cx + '" y="' + (cy + 22) + '" text-anchor="middle">' + esc(spec.centro || 'total') + '</text>';
-    var leg = spec.rotulos.map(function (rot, i) { return '<div style="display:flex;align-items:center;gap:8px;font-size:13px;padding:3px 0"><i style="width:10px;height:10px;border-radius:3px;background:' + corOk(s0.cores && s0.cores[i], PALETA[i % PALETA.length]) + '"></i><span style="flex:1">' + esc(rot) + '</span><b class="num">' + fmt(vals[i]) + '</b><span class="muted num" style="width:40px;text-align:right">' + Math.round(vals[i] * 100 / tot) + '%</span></div>'; }).join('');
+    var leg = spec.rotulos.map(function (rot, i) { return '<' + (lk(i) ? 'a href="' + esc(lk(i)) + '" class="pz-leg" title="Ver as ações: ' + esc(rot) + '"' : 'div') + ' style="display:flex;align-items:center;gap:8px;font-size:13px;padding:3px 0"><i style="width:10px;height:10px;border-radius:3px;background:' + corOk(s0.cores && s0.cores[i], PALETA[i % PALETA.length]) + '"></i><span style="flex:1">' + esc(rot) + '</span><b class="num">' + fmt(vals[i]) + '</b><span class="muted num" style="width:40px;text-align:right">' + Math.round(vals[i] * 100 / tot) + '%</span></' + (lk(i) ? 'a' : 'div') + '>'; }).join('');
     return '<div style="display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:16px;align-items:center"><svg viewBox="0 0 220 210" role="img" aria-label="' + esc(spec.titulo || 'Gráfico de pizza') + '">' + g + '</svg><div>' + leg + '</div></div>';
   }
   /* linha: aceita valores negativos (linha do zero), sufixo (ex.: '%'), linhas de meta e detalhes ao passar o mouse.
