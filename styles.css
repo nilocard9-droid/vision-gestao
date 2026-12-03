@@ -942,3 +942,12 @@ tr.clicavel { cursor: pointer; } tr.clicavel:hover td { background: var(--surfac
 /* 5W2H: botão que abre o painel */
 .w5-box { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--surface-2); }
 .w5-box [data-w5-abrir] .badge { margin-left: 4px; }
+
+/* ícone 5W2H em ações e projetos + bloco de IA embaixo dos campos */
+.btn.w5-ic { gap: 4px; padding: 2px 8px; font-size: 11.5px; min-height: 0; line-height: 1.6; vertical-align: middle; }
+.btn.w5-ic:not(.sm) { font-size: 13.5px; padding: 6px 12px; }
+.btn.w5-ic .w5-n { font-size: 10.5px; opacity: .75; margin-left: 2px; }
+.btn.w5-ic.cheio { border-color: var(--ok, #2F8A5F); }
+.w5-ia { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.w5-ia small { flex: 1; min-width: 200px; font-size: 12.5px; }
+.g2-nome .w5-ic { margin-left: 4px; }

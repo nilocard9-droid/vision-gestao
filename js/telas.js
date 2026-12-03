@@ -102,7 +102,7 @@
       (p.descricao ? '<p>' + esc(p.descricao.slice(0, 120)) + (p.descricao.length > 120 ? '…' : '') + '</p>' : '') +
       '<div><div class="row" style="justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span class="muted">' + ts.length + ' ações · ' + ab.length + ' abertas</span><b class="num">' + pr + '%</b></div>' + V.barra(pr, pr === 100) + '</div>' +
       '<div class="row" style="font-size:12.5px">' + V.avatar(p.chefeId, 'sm') + '<span><b>' + esc(V.nome(p.chefeId)) + '</b><br><span class="muted">Chefe do projeto</span></span><span class="spacer"></span><span class="avs">' + (p.coordenadores || []).slice(0, 4).map(function (c) { return V.avatar(c, 'sm'); }).join('') + '</span></div>' +
-      (V.lideraProjeto(p) && !V.finalizado(p) ? '<div class="proj-acoes"><button class="btn sm primary" type="button" data-nova-acao="' + p.id + '">' + ic('mais', 'ic-sm') + 'Nova ação</button><button class="btn sm ai-btn" type="button" data-plano-proj="' + p.id + '">' + ic('ia', 'ic-sm') + 'Plano 5W2H</button></div>' : '') + '</a>';
+      (V.lideraProjeto(p) && !V.finalizado(p) ? '<div class="proj-acoes"><button class="btn sm primary" type="button" data-nova-acao="' + p.id + '">' + ic('mais', 'ic-sm') + 'Nova ação</button></div>' : '') + '<div class="proj-acoes">' + V.W5H2.icone('projeto', p.id) + '</div></a>';
   }
   T.cardProjeto = cardProjeto;
 
@@ -121,7 +121,7 @@
       '<div class="seg" role="group" aria-label="Visualização"><button data-vista="lista">' + ic('lista', 'ic-sm') + 'Lista</button><button data-vista="kanban">' + ic('kanban', 'ic-sm') + 'Quadro</button><button data-vista="gantt">' + ic('gantt', 'ic-sm') + 'Cronograma</button></div></div>' +
       '<div class="row" style="margin-bottom:14px"><div class="chips" data-sits>' +
       [['', 'Todas'], ['minhas', 'Minhas'], ['noprazo', 'No prazo'], ['atrasada', 'Atrasadas'], ['vence', 'Vencendo'], ['parada', 'Sem atualização'], ['concluidas', 'Concluídas']].map(function (c) { return '<button class="chip" data-sit="' + c[0] + '">' + c[1] + '</button>'; }).join('') +
-      '</div><span class="spacer"></span><a class="btn" href="#/busca" title="Busca com todos os filtros (Ctrl+K)">' + ic('busca') + 'Busca avançada</a><button class="btn ai-btn" data-plano>' + ic('ia') + 'Plano de ação 5W2H</button><button class="btn" data-xl>' + ic('planilha') + 'Excel</button>' + X.botoesSaida('') + '<button class="btn primary" data-nova>' + ic('mais') + 'Nova ação</button></div>' +
+      '</div><span class="spacer"></span><a class="btn" href="#/busca" title="Busca com todos os filtros (Ctrl+K)">' + ic('busca') + 'Busca avançada</a><button class="btn ai-btn" data-plano>' + ic('ia') + 'Plano de ação com IA</button><button class="btn" data-xl>' + ic('planilha') + 'Excel</button>' + X.botoesSaida('') + '<button class="btn primary" data-nova>' + ic('mais') + 'Nova ação</button></div>' +
       '<div data-lista></div>');
     var alvo = main.querySelector('[data-lista]');
     function filtradas() {
@@ -162,7 +162,7 @@
     if (!lista.length) return '<div class="card empty">' + ic('tarefas') + 'Nenhuma ação encontrada.</div>';
     return '<div class="table-wrap"><table class="tb"><thead><tr><th>Ação</th><th>Responsável</th><th>Criada em</th><th>Data limite</th><th>Status</th><th>Situação</th><th class="th-crono">Cronograma</th></tr></thead><tbody>' +
       lista.map(function (t) { var p = V.projeto(t.projetoId);
-        return '<tr data-tarefa="' + t.id + '"><td><div class="t-title">' + esc(t.titulo) + '</div><div class="t-sub">' + V.tagProjeto(t) + ' · ' + V.badgePrio(t.prioridade) + '</div></td>' +
+        return '<tr data-tarefa="' + t.id + '"><td><div class="t-title">' + esc(t.titulo) + '</div><div class="t-sub">' + V.tagProjeto(t) + ' · ' + V.badgePrio(t.prioridade) + ' ' + V.W5H2.icone('tarefa', t.id) + '</div></td>' +
           '<td><div class="row" style="flex-wrap:nowrap">' + V.avatar(t.responsavelId, 'sm') + '<span>' + esc(V.nome(t.responsavelId)) + '</span></div></td><td class="num">' + V.data(V.iso(t.criadoEm)) + '</td><td class="num"><b' + (V.vencida(t) ? ' style="color:var(--bad)"' : '') + '>' + V.data(t.prazo) + '</b>' + (t.prazoOriginal && t.prazoOriginal !== t.prazo ? '<div class="t-sub">original ' + V.data(t.prazoOriginal) + '</div>' : '') + '</td><td>' + V.badgeStatus(t.status) + '</td><td>' + V.badgeSit(t) + '</td>' +
           '<td class="td-crono">' + (botaoGuardar(t) ? '<div class="crono-v"><div class="gcron gmini">' + trilhoAcao(t).html + '</div>' + botaoGuardar(t) + '</div>' : '<div class="gcron gmini">' + trilhoAcao(t).html + '</div>') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
@@ -172,7 +172,7 @@
       var col = lista.filter(function (t) { return t.status === s.id; });
       return '<div class="kcol" data-col="' + s.id + '"><h3>' + V.badgeStatus(s.id) + '<span class="badge">' + col.length + '</span></h3>' + col.map(function (t) {
         return '<div class="kcard p-' + t.prioridade + '" draggable="' + V.podeAtualizarTarefa(t) + '" data-tarefa="' + t.id + '" data-id="' + t.id + '"><b>' + esc(t.titulo) + '</b><span class="kproj">' + V.tagProjeto(t) + '</span>' +
-          '<div class="meta">' + V.badgeSit(t) + '<span>' + ic('cal', 'ic-sm') + ' ' + V.data(t.prazo) + '</span></div>' + (t.status !== 'concluida' ? V.barra(t.progresso) : '') +
+          '<div class="meta">' + V.badgeSit(t) + '<span>' + ic('cal', 'ic-sm') + ' ' + V.data(t.prazo) + '</span>' + V.W5H2.icone('tarefa', t.id) + '</div>' + (t.status !== 'concluida' ? V.barra(t.progresso) : '') +
           '<div class="meta">' + V.avatar(t.responsavelId, 'sm') + '<span>' + esc(V.nome(t.responsavelId)) + '</span>' + ((t.anexos || []).length ? '<span class="spacer"></span>' + ic('clipe', 'ic-sm') + (t.anexos.length) : '') + '</div></div>';
       }).join('') + '</div>';
     }).join('') + '</div>';
@@ -263,7 +263,7 @@
       return '<div class="g2-linha" data-tarefa="' + t.id + '">' +
         '<div class="g2-nome' + (botaoGuardar(t) ? ' com-v' : '') + '">' + botaoGuardar(t) + '<b title="' + esc(t.titulo) + '">' + esc(t.titulo) + '</b>' +
         (V.contextoProjeto && t.projetoId === V.contextoProjeto ? '' : '<small class="gproj">' + (pj ? '<i style="background:' + (pj.cor || '#164C72') + '"></i><span class="rot">Projeto:</span> ' + esc(pj.nome) : '<span class="rot">Projeto:</span> sem projeto') + '</small>') +
-        '<small>' + (sit.id === 'atrasada' || sit.id === 'vence' || sit.id === 'parada' ? '<span class="badge ' + sit.cls + '">' + esc(sit.nome) + '</span> ' : '') + esc(V.nome(t.responsavelId)) + '</small>' +
+        '<small>' + (sit.id === 'atrasada' || sit.id === 'vence' || sit.id === 'parada' ? '<span class="badge ' + sit.cls + '">' + esc(sit.nome) + '</span> ' : '') + esc(V.nome(t.responsavelId)) + ' ' + V.W5H2.icone('tarefa', t.id) + '</small>' +
         '<small class="gdatas">criada ' + curto(V.iso(t.criadoEm)) + (antigos.length ? ' · <span class="ant">' + antigos.map(function (o) { return curto(o.d); }).join(' › ') + '</span>' : '') + ' · <b' + (venc ? ' class="venc"' : '') + '>limite ' + curto(t.prazo) + '</b></small></div>' +
         tr.html + '</div>';
     }).join('') +
@@ -302,8 +302,8 @@
         '<label class="field"><span>Prazo *</span><input class="input" type="date" name="prazo" value="' + esc(d.prazo || '') + '"></label>' +
         '<label class="field"><span>Status</span><select class="input" name="status">' + V.opcoes(V.STATUS, d.status || 'afazer') + '</select></label></div>' +
         '<label class="field"><span>Descrição</span><textarea class="input" name="descricao" rows="3">' + esc(d.descricao || '') + '</textarea></label>' +
-        '<div class="w5-box" data-w5box><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" type="button" data-w5-abrir aria-expanded="false">' + ic('alvo') + '5W2H ' + V.W5H2.selo(w) + '</button><small class="muted" style="flex:1">O VISION preenche o quê, quem, quando e onde. O resto você escreve ou gera com IA.</small></div>' +
-        '<div class="w5-painel" data-w5painel hidden><div class="row" style="margin:10px 0 8px"><h3 style="margin:0;font-size:16px;flex:1">Plano 5W2H</h3>' + V.W5H2.botaoIA() + '</div>' + V.W5H2.campos(w) + '</div></div></div>',
+        '<div class="w5-box" data-w5box><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" type="button" data-w5-abrir aria-expanded="false">' + ic('alvo') + '5W2H ' + V.W5H2.selo(w) + '</button><small class="muted" style="flex:1">O VISION preenche o quê, quem, quando e onde. O resto você escreve (ou usa o botão de IA, embaixo dos campos).</small></div>' +
+        '<div class="w5-painel" data-w5painel hidden><h3 style="margin:10px 0 8px;font-size:16px">Plano 5W2H</h3>' + V.W5H2.campos(w) + V.W5H2.blocoIA('tarefa') + '</div></div></div>',
       rodape: '<button class="btn" data-cancelar>Cancelar</button><button class="btn primary" data-ok>' + ic('check') + (t ? 'Salvar' : 'Criar ação') + '</button>',
       aoAbrir: function (el, fechar) {
         var f = function (n) { return el.querySelector('[name="' + n + '"]'); };
@@ -342,7 +342,6 @@
           salvarTarefa(obj, novo ? 'Ação criada' : 'Ação editada'); fechar(); V.toast(novo ? 'Ação criada.' : 'Ação salva.');
           if (aguardando) { V.APROV.avisarGestores('tarefa', obj); V.toast('Ação enviada para aprovação de um diretor (responsável fora da sua equipe).'); }
           else if (!V.APROV.emEspera(obj) && (novo || respAntes !== obj.responsavelId)) V.BRIEF.novaTarefa(obj); // aviso por e-mail ao responsável
-          if (novo) V.W5H2.autoIA(obj, function (x) { salvarTarefa(x, '5W2H gerado pela IA'); });
           if (aoSalvar) aoSalvar(obj); else V.rota();
         };
       } });
@@ -433,8 +432,8 @@
           var w = t.w5h2 || {}, n = V.W5H2.contar(w);
           if (!podeEd) return V.W5H2.campos(w, true);
           var vw = JSON.parse(JSON.stringify(w)); V.W5H2.completar(vw, t);
-          return '<div data-w5box><div class="row" style="margin-bottom:10px;gap:8px;flex-wrap:wrap"><span class="muted" style="flex:1;font-size:13px">' + (n === 7 ? '5W2H completo.' : 'Campos vazios ficam abertos para escrita. O VISION já preencheu o que sabe da ação.') + '</span>' + V.W5H2.botaoIA() + '</div>' +
-            V.W5H2.campos(vw) + '<div class="row end" style="margin-top:12px"><button class="btn primary" data-w5-salvar>' + ic('check') + 'Salvar 5W2H</button></div></div>';
+          return '<div data-w5box><div class="row" style="margin-bottom:10px;gap:8px;flex-wrap:wrap"><span class="muted" style="flex:1;font-size:13px">' + (n === 7 ? '5W2H completo.' : 'Campos vazios ficam abertos para escrita. O VISION já preencheu o que sabe da ação.') + '</span></div>' +
+            V.W5H2.campos(vw) + V.W5H2.blocoIA('tarefa') + '<div class="row end" style="margin-top:12px"><button class="btn primary" data-w5-salvar>' + ic('check') + 'Salvar 5W2H</button></div></div>';
         }
         function itemTl(a) {
           return '<div class="tl-item' + (a.cobranca ? ' cobranca' : '') + '">' + V.avatar(a.autorId, 'sm') + '<div class="tl-b"><div class="tl-h"><b>' + esc(V.nome(a.autorId)) + '</b><span>' + V.dataHora(a.em) + '</span>' + (a.progresso != null ? '<span class="badge">' + a.progresso + '%</span>' : '') + (a.cobranca ? '<span class="badge b-late">' + ic('sino', 'ic-sm') + 'cobrança</span>' : '') + (a.parecer && V.PARECER.lista(t).some(function (p) { return p.id === a.parecer; }) ? '<span class="badge b-gold">' + ic('escudo', 'ic-sm') + 'consideração da Direção</span>' : '') + '</div><p>' + esc(a.texto) + '</p></div></div>';
@@ -636,8 +635,8 @@
       (fin ? '<div class="notice" style="margin-bottom:12px;border-color:var(--ouro)">' + ic('escudo') + '<div><b>Projeto finalizado</b> em ' + V.dataHora(p.finalizadoEm) + ' por ' + esc(V.nome(p.finalizadoPor)) + ' — arquivo com acesso exclusivo de diretores.' + (p.encerramento ? '<br><b>Encerramento:</b> ' + esc(p.encerramento) : '') +
         '<div class="row" style="margin-top:10px"><button class="btn gold" data-zip>' + ic('baixar') + 'Baixar pasta completa (.zip)</button><button class="btn" data-reabrir>' + ic('atualizar') + 'Reabrir projeto</button></div></div></div>' : '') +
       '<div class="row" style="margin-bottom:14px"><a class="btn sm" href="' + (fin ? '#/projetos?aba=finalizados' : '#/projetos') + '">' + ic('voltar', 'ic-sm') + (fin ? 'Projetos finalizados' : 'Projetos') + '</a><span class="badge" style="background:' + p.cor + ';color:#fff;text-transform:uppercase;letter-spacing:.06em">' + esc(p.status || 'ativo') + '</span><span class="spacer"></span>' +
-      '<button class="btn ai-btn" data-rel>' + ic('ia') + 'Status report</button><button class="btn" data-xl>' + ic('planilha') + 'Excel</button>' +
-      '<button class="btn" data-brief-baixar>' + ic('pdf') + 'Briefing PDF</button><button class="btn" data-brief-enviar>' + ic('email') + 'Enviar briefing</button>' + (lider ? '<button class="btn" data-ed>' + ic('editar') + 'Editar</button><button class="btn ai-btn" data-plano-proj="' + p.id + '">' + ic('ia') + 'Plano 5W2H</button><button class="btn primary" data-nova>' + ic('mais') + 'Nova ação</button>' : '') + (lider ? '<button class="btn" data-zip title="Baixar tudo em ZIP; serve também para importar em outro VISION">' + ic('baixar') + 'Exportar pasta</button>' : '') + (V.ARQUIVO.podeFinalizar(p) ? '<button class="btn gold" data-finalizar>' + ic('escudo') + 'Finalizar projeto</button>' : '') + '</div>' +
+      V.W5H2.icone('projeto', p.id, true) + '<button class="btn ai-btn" data-rel>' + ic('ia') + 'Status report</button><button class="btn" data-xl>' + ic('planilha') + 'Excel</button>' +
+      '<button class="btn" data-brief-baixar>' + ic('pdf') + 'Briefing PDF</button><button class="btn" data-brief-enviar>' + ic('email') + 'Enviar briefing</button>' + (lider ? '<button class="btn" data-ed>' + ic('editar') + 'Editar</button><button class="btn primary" data-nova>' + ic('mais') + 'Nova ação</button>' : '') + (lider ? '<button class="btn" data-zip title="Baixar tudo em ZIP; serve também para importar em outro VISION">' + ic('baixar') + 'Exportar pasta</button>' : '') + (V.ARQUIVO.podeFinalizar(p) ? '<button class="btn gold" data-finalizar>' + ic('escudo') + 'Finalizar projeto</button>' : '') + '</div>' +
       (V.APROV.pendente(p) ? '<div class="notice warn" style="margin-bottom:12px">' + ic('escudo') + '<div><b>Aguardando a validação da Direção</b> (pedido de ' + esc(V.nome(p.criadorId)) + ').' + (V.ehGestor() ? ' <a href="#/aprovacoes">Validar ou recusar</a>.' : '') + '</div></div>' : '') +
       (p.descricao ? '<p class="page-intro">' + esc(p.descricao) + '</p>' : '') +
       '<div class="kpis"><div class="card kpi hero-kpi"><div class="lbl">' + ic('alvo') + 'Progresso</div><div class="val num">' + pr + '%</div><div class="sub">' + V.data(p.inicio) + ' → ' + V.data(p.fim) + '</div></div>' +

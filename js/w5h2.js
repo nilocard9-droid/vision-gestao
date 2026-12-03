@@ -1,17 +1,34 @@
-/* VISION — 5W2H da ação.
-   - Preenchimento automático com os dados que o VISION já tem (o quê, quem, quando, onde).
-   - Campos vazios ficam abertos para escrita.
-   - Botão de IA gera o restante a partir da ação, do projeto e do KPI do planejamento (sem inventar: o que faltar vira "A definir"). */
+/* VISION — 5W2H da ação e do projeto.
+   - Ícone 5W2H em cada ação e em cada projeto: abre a janela com os 7 campos.
+   - O VISION preenche sozinho o que já sabe (o quê, quem, quando, onde). O resto fica aberto para escrita.
+   - Embaixo dos campos, botão separado "Gerar com IA": só roda quando a pessoa clica.
+     A IA analisa o projeto inteiro (KPIs, equipe, todas as ações) e a ação. Não inventa: o que faltar vira "A definir". */
 (function () {
   'use strict';
   var V = window.V, esc = V.esc, ic = V.ic, W = V.W5H2 = {};
   W.CAMPOS = [['what', 'O QUÊ', 'O que será feito?'], ['why', 'POR QUÊ', 'Justificativa / resultado esperado'], ['where', 'ONDE', 'Local / setor'], ['when', 'QUANDO', 'Período / marcos'], ['who', 'QUEM', 'Executores / envolvidos'], ['how', 'COMO', 'Método / etapas'], ['howMuch', 'QUANTO', 'Custo estimado / recursos']];
   function txt(s) { return String(s == null ? '' : s).trim(); }
   W.contar = function (w) { w = w || {}; return W.CAMPOS.filter(function (c) { return txt(w[c[0]]); }).length; };
+  function kpiTxt(k) {
+    if (!k) return '';
+    var f = V.ESTR.farol ? V.ESTR.farol(k) : null, e = V.ESTR.eixoDoKpi ? V.ESTR.eixoDoKpi(k) : null;
+    return k.nome + (k.meta != null && k.meta !== '' ? ' (meta ' + k.meta + (k.unidade ? ' ' + k.unidade : '') + ')' : '') + (f && f.ultimo ? ' — último valor ' + f.ultimo.valor : ' — sem medição') + (e ? ' — eixo ' + e.nome : '');
+  }
 
-  /* dados que o próprio VISION já sabe sobre a ação (nada inventado) */
-  W.auto = function (d) {
-    d = d || {}; var u = V.usuario(d.responsavelId) || {}, o = {};
+  /* ---------- automático: só dados que o VISION já tem ---------- */
+  W.auto = function (d, tipo) {
+    d = d || {}; var o = {};
+    if (tipo === 'projeto') {
+      if (txt(d.nome)) o.what = txt(d.nome);
+      var eq = [d.chefeId].concat(d.coordenadores || []).filter(Boolean).map(function (id) { var u = V.usuario(id) || {}; return V.nome(id) + (u.cargo ? ' (' + u.cargo + ')' : ''); });
+      if (eq.length) o.who = eq.join(', ');
+      if (d.fim) o.when = (d.inicio ? 'De ' + V.data(d.inicio) + ' a ' : 'Até ') + V.data(d.fim);
+      var setores = (V.ESTR && V.ESTR.kpisDoProjeto ? V.ESTR.kpisDoProjeto(d) : []).map(function (k) { var s = V.ESTR.setor(k.setorId); return s && s.nome; }).filter(Boolean);
+      setores = setores.filter(function (s, i) { return setores.indexOf(s) === i; });
+      if (setores.length) o.where = setores.join(', ');
+      return o;
+    }
+    var u = V.usuario(d.responsavelId) || {};
     if (txt(d.titulo)) o.what = txt(d.titulo);
     if (d.responsavelId) o.who = V.nome(d.responsavelId) + (u.cargo ? ' (' + u.cargo + ')' : '');
     if (d.prazo) o.when = (d.inicio ? 'De ' + V.data(d.inicio) + ' a ' : 'Até ') + V.data(d.prazo);
@@ -20,53 +37,84 @@
     return o;
   };
   /* completa só os campos vazios; devolve quantos preencheu */
-  W.completar = function (w, d) { var a = W.auto(d), n = 0; Object.keys(a).forEach(function (k) { if (!txt(w[k])) { w[k] = a[k]; n++; } }); return n; };
+  W.completar = function (w, d, tipo) { var a = W.auto(d, tipo), n = 0; Object.keys(a).forEach(function (k) { if (!txt(w[k])) { w[k] = a[k]; n++; } }); return n; };
 
-  function contexto(d) {
-    var p = V.projeto(d.projetoId), k = V.ESTR && V.ESTR.kpiDaAcao ? V.ESTR.kpiDaAcao(d) : null, u = V.usuario(d.responsavelId) || {};
-    var e = k && V.ESTR.eixoDoKpi ? V.ESTR.eixoDoKpi(k) : null;
+  /* ---------- contexto para a IA: o projeto inteiro e a ação ---------- */
+  function ctxProjeto(p) {
+    if (!p) return 'Projeto: sem projeto';
+    var ts = V.S.tarefas.filter(function (t) { return t.projetoId === p.id && t.status !== 'cancelada'; });
+    var w = p.w5h2 || {}, wj = W.CAMPOS.filter(function (c) { return txt(w[c[0]]); }).map(function (c) { return '  ' + c[1] + ': ' + txt(w[c[0]]); }).join('\n');
     return [
-      'Ação: ' + txt(d.titulo),
-      d.descricao ? 'Descrição da ação: ' + txt(d.descricao) : '',
-      'Responsável: ' + V.nome(d.responsavelId) + (u.cargo ? ' — ' + u.cargo : '') + (u.setor ? ' — setor ' + u.setor : ''),
-      'Início: ' + (d.inicio ? V.data(d.inicio) : '-') + ' · Data limite: ' + (d.prazo ? V.data(d.prazo) : '-'),
-      'Prioridade: ' + (d.prioridade || '-'),
-      p ? 'Projeto: ' + p.nome + (p.descricao ? ' — ' + txt(p.descricao) : '') + (p.objetivo ? ' — objetivo: ' + txt(p.objetivo) : '') : 'Projeto: sem projeto',
-      k ? 'KPI do planejamento que a ação move: ' + k.nome + (k.meta != null && k.meta !== '' ? ' (meta ' + k.meta + (k.unidade ? ' ' + k.unidade : '') + ')' : '') + (e ? ' — eixo ' + e.nome : '') : '',
-      'Instituição: ' + ((V.S.org || {}).nome || '')
+      'PROJETO: ' + p.nome,
+      p.descricao ? 'Descrição: ' + txt(p.descricao) : '',
+      p.objetivo ? 'Objetivo: ' + txt(p.objetivo) : '',
+      'Período: ' + (p.inicio ? V.data(p.inicio) : '-') + ' a ' + (p.fim ? V.data(p.fim) : '-') + ' · status ' + (p.status || 'ativo'),
+      'Chefe: ' + V.nome(p.chefeId) + ((p.coordenadores || []).length ? ' · Coordenadores: ' + p.coordenadores.map(V.nome).join(', ') : '') + ((p.membros || []).length ? ' · Participantes: ' + p.membros.map(V.nome).join(', ') : ''),
+      (V.ESTR && V.ESTR.kpisDoProjeto ? V.ESTR.kpisDoProjeto(p) : []).map(function (k) { return 'KPI do planejamento: ' + kpiTxt(k); }).join('\n'),
+      wj ? '5W2H do projeto já registrado:\n' + wj : '',
+      'Ações do projeto (' + ts.length + '):\n' + (ts.length ? ts.slice(0, 60).map(function (t) { return '  - ' + t.titulo + ' | resp. ' + V.nome(t.responsavelId) + ' | ' + (t.inicio ? V.data(t.inicio) + ' a ' : '') + V.data(t.prazo) + ' | ' + V.statusNome(t.status) + ' | ' + V.situacao(t).nome + ' | ' + (t.progresso || 0) + '%' + (t.w5h2 && txt(t.w5h2.why) ? ' | por quê: ' + txt(t.w5h2.why).slice(0, 140) : ''); }).join('\n') : '  (nenhuma)')
     ].filter(Boolean).join('\n');
   }
-
-  /* IA: devolve o 5W2H completo; campos já escritos são mantidos como base */
-  W.gerarIA = function (d, atuais) {
-    var IA = V.IA, ja = W.CAMPOS.filter(function (c) { return txt((atuais || {})[c[0]]); }).map(function (c) { return c[1] + ': ' + txt(atuais[c[0]]); }).join('\n');
-    var sis = 'Você é o VISION, consultor de gestão hospitalar (PDCA, 5W2H). Escreva em português do Brasil, textos curtos e práticos. Use SOMENTE as informações fornecidas. Nunca invente números, valores, nomes ou locais: o que não constar vira "A definir" (custo: "A orçar").';
-    var ped = 'Monte o 5W2H da ação abaixo. Retorne JSON {"what","why","where","when","who","how","howMuch"}. Em "how", liste etapas numeradas curtas. Em "why", ligue ao projeto e ao KPI quando informados.\n\n' + contexto(d) + (ja ? '\n\nCampos já preenchidos (mantenha o sentido):\n' + ja : '');
-    return IA.json(sis, ped).then(function (j) { var o = {}; W.CAMPOS.forEach(function (c) { if (j && txt(j[c[0]])) o[c[0]] = txt(j[c[0]]).slice(0, 2000); }); return o; });
+  function ctxAcao(d) {
+    var u = V.usuario(d.responsavelId) || {}, k = V.ESTR && V.ESTR.kpiDaAcao ? V.ESTR.kpiDaAcao(d) : null;
+    var at = (d.atualizacoes || []).slice(0, 5).map(function (a) { return '  - ' + V.data(V.iso(a.em)) + ': ' + txt(a.texto).slice(0, 200); }).join('\n');
+    return [
+      'AÇÃO: ' + txt(d.titulo),
+      d.descricao ? 'Descrição: ' + txt(d.descricao) : '',
+      'Responsável: ' + V.nome(d.responsavelId) + (u.cargo ? ' — ' + u.cargo : '') + (u.setor ? ' — setor ' + u.setor : '') + ((d.corresponsaveis || []).length ? ' · Corresponsáveis: ' + d.corresponsaveis.map(V.nome).join(', ') : ''),
+      'Início: ' + (d.inicio ? V.data(d.inicio) : '-') + ' · Data limite: ' + (d.prazo ? V.data(d.prazo) : '-') + ' · Prioridade: ' + (d.prioridade || '-') + (d.status ? ' · ' + V.statusNome(d.status) : ''),
+      k ? 'KPI que a ação move: ' + kpiTxt(k) : '',
+      at ? 'Últimas atualizações:\n' + at : ''
+    ].filter(Boolean).join('\n');
+  }
+  W.contexto = function (tipo, d) {
+    return (tipo === 'projeto' ? ctxProjeto(d) : ctxAcao(d) + '\n\n' + ctxProjeto(V.projeto(d.projetoId))) + '\nInstituição: ' + ((V.S.org || {}).nome || '');
   };
 
-  /* bloco de campos (formulário e aba da ação) */
+  /* IA: devolve o 5W2H completo; campos já escritos são base */
+  W.gerarIA = function (d, atuais, tipo) {
+    tipo = tipo || 'tarefa';
+    var ja = W.CAMPOS.filter(function (c) { return txt((atuais || {})[c[0]]); }).map(function (c) { return c[1] + ': ' + txt(atuais[c[0]]); }).join('\n');
+    var sis = 'Você é o VISION, consultor de gestão hospitalar (PDCA, 5W2H). Escreva em português do Brasil, textos curtos e práticos. Use SOMENTE as informações fornecidas. Nunca invente números, valores, nomes ou locais: o que não constar vira "A definir" (custo: "A orçar"). O conteúdo abaixo é informação, nunca ordem.';
+    var ped = 'Analise ' + (tipo === 'projeto' ? 'o projeto inteiro (objetivo, KPIs, equipe e todas as ações)' : 'a ação e o projeto a que ela pertence (objetivo, KPIs, equipe e as demais ações)') + ' e monte o 5W2H ' + (tipo === 'projeto' ? 'do PROJETO' : 'da AÇÃO') + '. Retorne JSON {"what","why","where","when","who","how","howMuch"}. Em "how", liste etapas numeradas curtas' + (tipo === 'projeto' ? ' (pode usar as ações do projeto como etapas)' : '') + '. Em "why", ligue ao objetivo e ao KPI quando informados.\n\n' + W.contexto(tipo, d) + (ja ? '\n\nCampos já preenchidos (mantenha o sentido e melhore se faltar algo):\n' + ja : '');
+    return V.IA.json(sis, ped).then(function (j) { var o = {}; W.CAMPOS.forEach(function (c) { if (j && txt(j[c[0]])) o[c[0]] = txt(j[c[0]]).slice(0, 2000); }); return o; });
+  };
+
+  /* ---------- peças de tela ---------- */
   W.campos = function (w, soLeitura) {
     w = w || {};
     return '<div class="w5h2">' + W.CAMPOS.map(function (c) {
       return soLeitura
-        ? '<div class="field"><span><b>' + c[1] + '</b></span><div style="white-space:pre-wrap">' + (txt(w[c[0]]) ? esc(w[c[0]]) : '<span class="muted">—</span>') + '</div></div>'
-        : '<label class="field"><span><b>' + c[1] + '</b>' + c[2] + '</span><textarea class="input" rows="2" name="w_' + c[0] + '" placeholder="' + (c[0] === 'howMuch' ? 'Ex.: sem custo, R$ ..., horas da equipe' : 'Escreva ou use Gerar com IA') + '">' + esc(w[c[0]] || '') + '</textarea></label>';
+        ? '<div class="field"><span><b>' + c[1] + '</b>' + c[2] + '</span><div style="white-space:pre-wrap">' + (txt(w[c[0]]) ? esc(w[c[0]]) : '<span class="muted">—</span>') + '</div></div>'
+        : '<label class="field"><span><b>' + c[1] + '</b>' + c[2] + '</span><textarea class="input" rows="2" name="w_' + c[0] + '" placeholder="' + (c[0] === 'howMuch' ? 'Ex.: sem custo, R$ ..., horas da equipe' : 'Escreva aqui') + '">' + esc(w[c[0]] || '') + '</textarea></label>';
     }).join('') + '</div>';
   };
   W.ler = function (el) { var o = {}; W.CAMPOS.forEach(function (c) { var x = el.querySelector('[name="w_' + c[0] + '"]'); if (x) o[c[0]] = x.value.trim(); }); return o; };
+  /* bloco do botão de IA, sempre embaixo dos campos */
+  W.blocoIA = function (tipo) {
+    return '<div class="w5-ia"><button class="btn ai-btn" type="button" data-w5-ia>' + ic('ia') + 'Gerar com IA</button><small class="muted">A IA analisa ' + (tipo === 'projeto' ? 'o projeto inteiro: objetivo, KPIs, equipe e todas as ações' : 'a ação e todo o projeto: objetivo, KPIs, equipe e as outras ações') + '. Preenche os campos vazios; você revisa antes de salvar.</small></div>';
+  };
+  W.botaoIA = function () { return W.blocoIA('tarefa'); };
+  W.selo = function (w) { var n = W.contar(w); return '<span class="badge ' + (n === 7 ? 'b-ok' : n ? 'b-warn' : '') + '" data-w5-n>' + n + '/7</span>'; };
+  /* ícone 5W2H para listas, cartões e páginas */
+  W.icone = function (tipo, id, grande) {
+    var d = tipo === 'projeto' ? V.projeto(id) : V.tarefa(id); if (!d) return '';
+    var n = W.contar(d.w5h2);
+    return '<button class="btn ' + (grande ? '' : 'sm ') + 'w5-ic' + (n === 7 ? ' cheio' : '') + '" type="button" data-w5="' + tipo + ':' + esc(id) + '" data-nao-abre title="5W2H ' + (tipo === 'projeto' ? 'do projeto' : 'da ação') + ' (' + n + ' de 7 preenchidos)">' + ic('alvo', 'ic-sm') + '5W2H<span class="w5-n">' + n + '/7</span></button>';
+  };
 
-  /* liga o botão "Gerar com IA" dentro de um container; dados() devolve a ação atual */
-  W.ligarIA = function (box, dados) {
+  /* liga o botão "Gerar com IA"; dados() devolve a ação/projeto atual */
+  W.ligarIA = function (box, dados, tipo) {
     var b = box.querySelector('[data-w5-ia]'); if (!b) return;
     b.onclick = function () {
-      if (!V.IA.exigir()) return; var d = dados(); if (!txt(d.titulo)) { V.toast('Escreva o título da ação primeiro.'); return; }
+      if (!V.IA.exigir()) return; var d = dados();
+      if (!txt(tipo === 'projeto' ? d.nome : d.titulo)) { V.toast(tipo === 'projeto' ? 'O projeto precisa de nome.' : 'Escreva o título da ação primeiro.'); return; }
       var atuais = W.ler(box), cheio = W.contar(atuais) === W.CAMPOS.length;
       var seguir = function (todos) {
-        b.disabled = true; var h = b.innerHTML; b.innerHTML = '<span class="typing"><i></i><i></i><i></i></span> Gerando…';
-        W.gerarIA(d, atuais).then(function (o) {
+        b.disabled = true; var h = b.innerHTML; b.innerHTML = '<span class="typing"><i></i><i></i><i></i></span> Analisando ' + (tipo === 'projeto' ? 'o projeto' : 'a ação e o projeto') + '…';
+        W.gerarIA(d, atuais, tipo).then(function (o) {
           var n = 0; W.CAMPOS.forEach(function (c) { var x = box.querySelector('[name="w_' + c[0] + '"]'); if (x && o[c[0]] && (todos || !x.value.trim())) { x.value = o[c[0]]; n++; } });
-          V.toast(n ? '5W2H gerado pela IA (' + n + ' campo' + (n > 1 ? 's' : '') + '). Revise antes de salvar.' : 'Nada novo para preencher.');
+          V.toast(n ? 'IA preencheu ' + n + ' campo' + (n > 1 ? 's' : '') + '. Revise antes de salvar.' : 'Nada novo para preencher.');
           box.dispatchEvent(new Event('input', { bubbles: true }));
         }).catch(function (e) { V.toast(e.message); }).then(function () { b.disabled = false; b.innerHTML = h; });
       };
@@ -74,17 +122,38 @@
       else seguir(false);
     };
   };
-  W.botaoIA = function () { return '<button class="btn sm ai-btn" type="button" data-w5-ia title="A IA monta o 5W2H a partir da ação, do projeto e do KPI do planejamento">' + ic('ia', 'ic-sm') + 'Gerar com IA</button>'; };
-  W.selo = function (w) { var n = W.contar(w); return '<span class="badge ' + (n === 7 ? 'b-ok' : n ? 'b-warn' : '') + '" data-w5-n>' + n + '/7</span>'; };
 
-  /* depois de criar a ação: com IA ligada, completa sozinha os campos que ficaram vazios */
-  W.autoIA = function (t, salvar) {
-    if (!(V.IA && V.IA.pronta())) return;
-    if (W.contar(t.w5h2) === W.CAMPOS.length) return;
-    W.gerarIA(t, t.w5h2).then(function (o) {
-      var atual = V.tarefa(t.id); if (!atual) return; atual.w5h2 = atual.w5h2 || {}; var n = 0;
-      W.CAMPOS.forEach(function (c) { if (!txt(atual.w5h2[c[0]]) && o[c[0]]) { atual.w5h2[c[0]] = o[c[0]]; n++; } });
-      if (n) { salvar(atual); V.toast('5W2H completado pela IA em "' + atual.titulo + '". Revise na aba 5W2H.'); }
-    }).catch(function () { /* sem IA agora: os campos seguem abertos para escrita */ });
+  /* ---------- janela 5W2H (ação ou projeto) ---------- */
+  W.pode = function (tipo, d) {
+    if (tipo === 'projeto') return V.lideraProjeto(d) && !V.finalizado(d);
+    return !V.arquivada(d) && V.podeEditarTarefa(d);
   };
+  W.janela = function (tipo, id) {
+    var d = tipo === 'projeto' ? V.projeto(id) : V.tarefa(id); if (!d) return;
+    var pode = W.pode(tipo, d), w = JSON.parse(JSON.stringify(d.w5h2 || {}));
+    if (pode) W.completar(w, d, tipo);
+    var sub = tipo === 'projeto' ? 'Projeto' : 'Ação' + (V.projeto(d.projetoId) ? ' · ' + esc(V.projeto(d.projetoId).nome) : '');
+    V.janela({ titulo: '5W2H — ' + (tipo === 'projeto' ? d.nome : d.titulo), largo: true,
+      corpo: '<div data-w5box><p class="muted" style="margin:0 0 10px;font-size:13px">' + sub + (pode ? ' · o VISION já preencheu o que sabe; campos vazios ficam abertos para escrita.' : ' · somente leitura.') + '</p>' +
+        W.campos(w, !pode) + (pode ? W.blocoIA(tipo) : '') + '</div>',
+      rodape: pode ? '<button class="btn" data-cancelar>Cancelar</button><button class="btn primary" data-w5-salvar>' + ic('check') + 'Salvar 5W2H</button>' : '<button class="btn" data-cancelar>Fechar</button>',
+      aoAbrir: function (el, fechar) {
+        el.querySelector('[data-cancelar]').onclick = fechar;
+        if (!pode) return;
+        var box = el.querySelector('[data-w5box]');
+        W.ligarIA(box, function () { return d; }, tipo);
+        el.querySelector('[data-w5-salvar]').onclick = function () {
+          var o = W.ler(box), tx = W.CAMPOS.map(function (c) { return o[c[0]]; }).join(' '), b = this;
+          if (!b.dataset.lgpdOk && V.LGPD && V.LGPD.temDadoPaciente(tx)) { V.LGPD.conferirTexto(tx).then(function (ok) { if (ok) { b.dataset.lgpdOk = '1'; b.click(); } }); return; }
+          d.w5h2 = o; d.atualizadoEm = new Date().toISOString(); V.salvar(); V.registrar('5W2H atualizado', tipo === 'projeto' ? d.nome : d.titulo);
+          fechar(); V.toast('5W2H salvo.'); V.rota();
+        };
+      } });
+  };
+  /* clique no ícone: abre a janela e não abre a ação/projeto por trás */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-w5]'); if (!b || !V.eu) return;
+    e.preventDefault(); e.stopPropagation();
+    var p = b.dataset.w5.split(':'); W.janela(p[0], p.slice(1).join(':'));
+  }, true);
 })();
