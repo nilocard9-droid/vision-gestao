@@ -145,7 +145,8 @@
       if (!ocupado && V.eu) V.rota(); else SRV.redesenharDepois = true;
     }).catch(function () { /* tenta de novo */ });
   }
-  function iniciarSincronia() { if (!timerSinc) timerSinc = setInterval(function () { sincronizar(); if (SRV.redesenharDepois && !document.querySelector('#modal-root .sheet-root')) { SRV.redesenharDepois = false; if (V.eu) V.rota(); } }, 15000); }
+  SRV.sincronizarJa = function () { if (SRV.ativo && SRV.token) sincronizar(); }; // celular voltou para o app: busca na hora
+  function iniciarSincronia() { if (!timerSinc) timerSinc = setInterval(function () { sincronizar(); if (SRV.redesenharDepois && !document.querySelector('#modal-root .sheet-root')) { SRV.redesenharDepois = false; if (V.eu) V.rota(); } }, 5000); }
   function pararSincronia() { clearInterval(timerSinc); timerSinc = null; }
 
   /* ----- anexos e áudios no servidor (atalhos de pasta do PC continuam locais) ----- */
