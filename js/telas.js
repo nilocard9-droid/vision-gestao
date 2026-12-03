@@ -146,6 +146,12 @@
       V.$$('[data-sit]', main).forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.sit === filtros.sit); });
       var lista = filtradas();
       alvo.innerHTML = filtros.vista === 'kanban' ? kanban(lista) : filtros.vista === 'gantt' ? '<div class="card"><h2>' + ic('gantt') + 'Cronograma de Ações</h2>' + gantt(lista) + '</div>' : tabela(lista);
+      /* filtro de status ativo (ex.: clique no gráfico do Painel): deixa claro que há outras ações */
+      if (filtros.status) {
+        var tot = V.tarefasVisiveis().filter(function (t) { return !V.guardada(t); }).length;
+        alvo.insertAdjacentHTML('afterbegin', '<div class="notice" style="margin-bottom:12px">' + ic('busca') + '<div>Mostrando só as ações <b>' + esc(V.statusNome(filtros.status)) + '</b>: ' + lista.length + ' de ' + tot + ' ações. As outras continuam no sistema.</div><button class="btn sm" type="button" data-ver-todas>' + ic('lista', 'ic-sm') + 'Ver todas as ações</button></div>');
+        alvo.querySelector('[data-ver-todas]').onclick = function () { filtros.status = ''; var sel = main.querySelector('[data-f="status"]'); if (sel) sel.value = ''; if (/[?&]status=/.test(location.hash)) location.hash = '#/tarefas'; else desenhar(); };
+      }
       var gs = V.tarefasVisiveis().filter(function (t) { return V.guardada(t) && (!filtros.projeto || t.projetoId === filtros.projeto); });
       if (gs.length && (!filtros.sit || filtros.sit === 'concluidas')) alvo.insertAdjacentHTML('beforeend', '<div class="notice" style="margin-top:12px">' + ic('projetos') + '<div>' + gs.length + (gs.length > 1 ? ' ações terminadas estão guardadas' : ' ação terminada está guardada') + ' na pasta do projeto: ' + gs.map(function (t) { return t.projetoId; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).map(function (x) { return '<a href="#/projetos/' + x + '">' + esc(V.projeto(x).nome) + '</a>'; }).join(', ') + '.</div></div>');
       if (filtros.vista === 'kanban') ligarKanban(alvo, desenhar);
