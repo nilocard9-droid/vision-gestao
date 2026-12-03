@@ -963,3 +963,9 @@ tr.clicavel { cursor: pointer; } tr.clicavel:hover td { background: var(--surfac
 /* nomes com explicação ao passar o mouse */
 .dica { border-bottom: 1px dotted currentColor; cursor: help; }
 .chart-tip { white-space: normal; }
+
+/* financeiro autoexplicativo */
+.fin-como { margin-bottom: 12px; padding: 10px 14px; }
+.fin-como summary { cursor: pointer; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.fin-como ul { margin: 8px 0 2px; padding-left: 20px; line-height: 1.55; font-size: 13.5px; }
+.chip[data-dica], select[data-dica] { cursor: help; }

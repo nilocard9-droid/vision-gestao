@@ -4,7 +4,9 @@
   'use strict';
   var V = window.V, esc = V.esc;
   var PALETA = ['#164C72', '#B88A4A', '#2F8A5F', '#C2553A', '#7A4E9C', '#2C8C9E', '#D9A441', '#4F6E8F', '#A23E6C', '#5E7D2E'];
-  function cor(s, i) { return s.cor || PALETA[i % PALETA.length]; }
+  var COR_OK = /^#[0-9a-fA-F]{3,8}$/; /* cor só em hexadecimal: a especificação pode vir da IA */
+  function corOk(c, alt) { return COR_OK.test(String(c || '')) ? c : alt; }
+  function cor(s, i) { return corOk(s.cor, PALETA[i % PALETA.length]); }
   function maxDe(spec) { var m = 0; spec.series.forEach(function (s) { s.valores.forEach(function (v) { m = Math.max(m, +v || 0); }); }); return m || 1; }
   function inteiros(spec) { return spec.series.every(function (s) { return s.valores.every(function (v) { return Math.round(+v || 0) === (+v || 0); }); }); }
   function escala(m, spec) { return inteiros(spec) && m <= 40 ? Math.max(4, Math.ceil(m / 4) * 4) : nice(m); }
@@ -45,7 +47,7 @@
     spec.rotulos.forEach(function (r, i) {
       var y = 6 + i * lh, v = +s0.valores[i] || 0, w = (W - L - R) * v / mx, rot = String(r); if (rot.length > 24) rot = rot.slice(0, 23) + '…';
       g += '<text x="' + (L - 10) + '" y="' + (y + 15) + '" text-anchor="end">' + esc(rot) + '</text><rect x="' + L + '" y="' + (y + 3) + '" width="' + (W - L - R) + '" height="16" rx="5" fill="var(--surface-3)"/>' +
-        '<rect x="' + L + '" y="' + (y + 3) + '" width="' + Math.max(2, w).toFixed(1) + '" height="16" rx="5" fill="' + (s0.cores ? s0.cores[i] : cor(s0, 0)) + '"><title>' + esc(r + ': ' + fmt(v)) + '</title></rect>' +
+        '<rect x="' + L + '" y="' + (y + 3) + '" width="' + Math.max(2, w).toFixed(1) + '" height="16" rx="5" fill="' + (s0.cores ? corOk(s0.cores[i], cor(s0, 0)) : cor(s0, 0)) + '"><title>' + esc(r + ': ' + fmt(v)) + '</title></rect>' +
         '<text x="' + (L + w + 6) + '" y="' + (y + 15) + '" style="font-weight:700">' + fmt(v) + (spec.sufixo || '') + '</text>';
     });
     return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(spec.titulo || 'Gráfico') + '">' + g + '</svg>';
@@ -54,7 +56,7 @@
     var s0 = spec.series[0], vals = s0.valores.map(function (v) { return +v || 0; }), tot = vals.reduce(function (a, b) { return a + b; }, 0) || 1;
     var R = 90, r = spec.tipo === 'pizza' ? 0 : 56, cx = 110, cy = 105, a0 = -Math.PI / 2, g = '';
     vals.forEach(function (v, i) {
-      if (!v) return; var a1 = a0 + 2 * Math.PI * v / tot, large = a1 - a0 > Math.PI ? 1 : 0, c = (s0.cores && s0.cores[i]) || PALETA[i % PALETA.length];
+      if (!v) return; var a1 = a0 + 2 * Math.PI * v / tot, large = a1 - a0 > Math.PI ? 1 : 0, c = corOk(s0.cores && s0.cores[i], PALETA[i % PALETA.length]);
       if (v === tot) { g += '<circle cx="' + cx + '" cy="' + cy + '" r="' + ((R + r) / 2) + '" fill="none" stroke="' + c + '" stroke-width="' + (R - r) + '"/>'; }
       else {
         var p = function (a, rr) { return (cx + rr * Math.cos(a)).toFixed(2) + ' ' + (cy + rr * Math.sin(a)).toFixed(2); };
@@ -63,7 +65,7 @@
       a0 = a1;
     });
     if (r) g += '<text x="' + cx + '" y="' + (cy + 2) + '" text-anchor="middle" style="font:600 30px var(--serif);fill:var(--ink)">' + fmt(tot) + '</text><text x="' + cx + '" y="' + (cy + 22) + '" text-anchor="middle">' + esc(spec.centro || 'total') + '</text>';
-    var leg = spec.rotulos.map(function (rot, i) { return '<div style="display:flex;align-items:center;gap:8px;font-size:13px;padding:3px 0"><i style="width:10px;height:10px;border-radius:3px;background:' + ((s0.cores && s0.cores[i]) || PALETA[i % PALETA.length]) + '"></i><span style="flex:1">' + esc(rot) + '</span><b class="num">' + fmt(vals[i]) + '</b><span class="muted num" style="width:40px;text-align:right">' + Math.round(vals[i] * 100 / tot) + '%</span></div>'; }).join('');
+    var leg = spec.rotulos.map(function (rot, i) { return '<div style="display:flex;align-items:center;gap:8px;font-size:13px;padding:3px 0"><i style="width:10px;height:10px;border-radius:3px;background:' + corOk(s0.cores && s0.cores[i], PALETA[i % PALETA.length]) + '"></i><span style="flex:1">' + esc(rot) + '</span><b class="num">' + fmt(vals[i]) + '</b><span class="muted num" style="width:40px;text-align:right">' + Math.round(vals[i] * 100 / tot) + '%</span></div>'; }).join('');
     return '<div style="display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:16px;align-items:center"><svg viewBox="0 0 220 210" role="img" aria-label="' + esc(spec.titulo || 'Gráfico de pizza') + '">' + g + '</svg><div>' + leg + '</div></div>';
   }
   /* linha: aceita valores negativos (linha do zero), sufixo (ex.: '%'), linhas de meta e detalhes ao passar o mouse.
@@ -77,7 +79,7 @@
     var Y = function (v) { return T + ch - ch * ((+v || 0) - bot) / (top - bot); }, f = function (v) { return fmt(v) + suf; };
     for (var k = 0; k <= 4; k++) { var vv = bot + (top - bot) * k / 4, y = Y(vv); g += '<line class="grid-l" x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '"/><text x="' + (L - 6) + '" y="' + (y + 4) + '" text-anchor="end">' + f(vv) + '</text>'; }
     if (bot < 0) g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="var(--ink-3, #8A99A6)" stroke-width="1.2"/><text x="' + (W - R) + '" y="' + (Y(0) - 4) + '" text-anchor="end" font-size="10.5">zero</text>';
-    (spec.metas || []).forEach(function (m) { if (!isFinite(+m.valor)) return; var y = Y(m.valor); g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="' + (m.cor || '#B88A4A') + '" stroke-width="1.4" stroke-dasharray="6 4" opacity=".9"/><text x="' + (L + 4) + '" y="' + (y - 4) + '" font-size="10.5" fill="' + (m.cor || '#B88A4A') + '">' + esc(m.nome + ': ' + f(m.valor)) + '</text>'; });
+    (spec.metas || []).forEach(function (m) { if (!isFinite(+m.valor)) return; var y = Y(m.valor); g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" stroke="' + corOk(m.cor, '#B88A4A') + '" stroke-width="1.4" stroke-dasharray="6 4" opacity=".9"/><text x="' + (L + 4) + '" y="' + (y - 4) + '" font-size="10.5" fill="' + corOk(m.cor, '#B88A4A') + '">' + esc(m.nome + ': ' + f(m.valor)) + '</text>'; });
     spec.series.forEach(function (s, j) {
       var pts = s.valores.map(function (v, i) { return [L + step * i, Y(v)]; }), c = cor(s, j);
       if (spec.series.length === 1 && bot === 0) g += '<path d="M' + pts[0][0] + ' ' + (T + ch) + pts.map(function (p) { return 'L' + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('') + 'L' + pts[pts.length - 1][0] + ' ' + (T + ch) + 'Z" fill="' + c + '" opacity=".12"/>';
@@ -96,7 +98,7 @@
       var x0 = Math.max(L, L + step * i - step / 2), x1 = Math.min(W - R, L + step * i + step / 2);
       g += '<g class="ch-hov" data-tip="' + esc('<b>' + esc(r) + '</b>' + linhas) + '"><rect x="' + x0.toFixed(1) + '" y="' + T + '" width="' + Math.max(1, x1 - x0).toFixed(1) + '" height="' + ch + '" fill="transparent"/><line x1="' + (L + step * i) + '" x2="' + (L + step * i) + '" y1="' + T + '" y2="' + (T + ch) + '" class="ch-guia"/></g>';
     });
-    return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(spec.titulo || 'Gráfico de linha') + '">' + g + '</svg>' + legenda(spec) + (spec.nota ? '<p class="muted ch-nota">' + esc(spec.nota) + '</p>' : '');
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(spec.titulo || 'Gráfico de linha') + '">' + g + '</svg>' + legenda(spec);
   }
   /* caixa de detalhes que segue o mouse (vale para todos os gráficos de linha) */
   (function () {
@@ -120,7 +122,7 @@
     try {
       if (!spec || !spec.rotulos || !spec.series || !spec.series.length) return '<div class="empty">Sem dados para o gráfico.</div>';
       var t = spec.tipo || 'barras', svg = t === 'pizza' || t === 'rosca' ? pizza(spec) : t === 'linha' ? linha(spec) : t === 'barras-h' ? barrasH(spec) : barras(spec);
-      return '<div class="chart">' + svg + '</div>';
+      return '<div class="chart">' + svg + (spec.nota ? '<p class="muted ch-nota">' + esc(spec.nota) + '</p>' : '') + '</div>';
     } catch (e) { return '<div class="notice bad">Gráfico inválido: ' + esc(e.message) + '</div>'; }
   };
   /* SVG isolado (para baixar como imagem ou levar ao PDF), com cores fixas */
