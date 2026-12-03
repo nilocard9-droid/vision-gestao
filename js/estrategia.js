@@ -37,6 +37,18 @@
   ES.kpi = function (id) { return id ? E().kpis.find(function (x) { return x.id === id; }) : null; };
   ES.eixoDoKpi = function (k) { var o = k && ES.objetivo(k.objetivoId); return o ? ES.eixo(o.eixoId) : null; };
   ES.kpisDoProjeto = function (p) { return ((p && p.kpiIds) || []).map(ES.kpi).filter(Boolean); };
+  /* eixos que o projeto atende: KPI → objetivo → eixo, na ordem dos eixos */
+  ES.eixosDoProjeto = function (p) {
+    if (!ES.dados()) return [];
+    var ids = ES.kpisDoProjeto(p).map(function (k) { var o = ES.objetivo(k.objetivoId); return o && o.eixoId; }).filter(Boolean);
+    return E().eixos.filter(function (x) { return ids.indexOf(x.id) >= 0; });
+  };
+  ES.seloEixos = function (p, cls) {
+    var xs = ES.eixosDoProjeto(p);
+    if (!xs.length) return '<div class="proj-eixos ' + (cls || '') + '"><span class="proj-eixo sem" title="Ligue o projeto a um KPI para mostrar o eixo">Sem eixo</span></div>';
+    var cor = function (c) { return /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#B88A4A'; };
+    return '<div class="proj-eixos ' + (cls || '') + '">' + xs.map(function (x) { return '<span class="proj-eixo" style="--cor:' + cor(x.cor) + '" title="' + esc(ES.nomeEixo(x) + (x.descricao ? ' — ' + x.descricao : '')) + '">Eixo ' + ES.numEixo(x) + ' · ' + esc(x.nome) + '</span>'; }).join('') + '</div>';
+  };
   ES.projetosDoKpi = function (k) { return V.projetosVisiveis().filter(function (p) { return (p.kpiIds || []).indexOf(k.id) >= 0; }); };
   /* KPI da ação: o dela; senão o primeiro KPI do projeto */
   ES.kpiDaAcao = function (t) { var k = ES.kpi(t.kpiId); if (k) return k; var ks = ES.kpisDoProjeto(V.projeto(t.projetoId)); return ks[0] || null; };
