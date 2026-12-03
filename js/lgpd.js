@@ -34,7 +34,38 @@
       '## Seus direitos (art. 18)\nConfirmação e acesso aos seus dados, correção, anonimização, informação sobre compartilhamento e demais direitos — solicite ao encarregado' + (c.encarregadoEmail ? ' (' + c.encarregadoEmail + ')' : '') + '.\n\n' +
       '## Importante\n**Não registre no VISION dados de pacientes** (nome, CPF, número de prontuário, diagnóstico). O VISION é uma ferramenta de gestão, não de assistência.';
   };
+  /* termo de ciência e responsabilidade do VISION: aparece após o cadastro e a cada nova versão */
+  L.TERMO_VERSAO = '2026-12';
+  L.termoHtml = function () {
+    return '<p class="muted" style="margin:-4px 0 12px">Versão ' + L.TERMO_VERSAO + ' · leia antes de acessar o VISION</p>' +
+      '<div class="notice warn termo-alerta">' + ic('alerta') + '<div>O VISION reúne <b>informações estratégicas e confidenciais</b> do Hospital São Francisco (planejamento, BSC, indicadores, dados financeiros) e <b>dados pessoais</b> de colaboradores. A Lei Geral de Proteção de Dados (Lei 13.709/2018) exige base legal e medidas de segurança para tratá-los.</div></div>' +
+      '<p>Ao acessar o VISION, declaro estar ciente de que:</p><ul class="termo-lista">' +
+      '<li>Uso o VISION <b>apenas para a gestão estratégica</b> da instituição e para as atribuições do meu cargo.</li>' +
+      '<li><b>É proibido</b> copiar, exportar, fotografar ou enviar dados do VISION (planejamento, KPIs, financeiro, atas, dados de pessoas) a ferramentas de inteligência artificial externas (ChatGPT, Gemini, Copilot, Claude e similares), serviços de mensagem pessoais ou qualquer sistema não autorizado. A IA autorizada é a do próprio VISION.</li>' +
+      '<li><b>Não registro dados de pacientes</b> (nome, CPF, prontuário, diagnóstico): o VISION é ferramenta de gestão, não de assistência.</li>' +
+      '<li>Não compartilho meu usuário e senha. A senha é pessoal e intransferível.</li>' +
+      '<li>Meus acessos e alterações (login, projetos, ações, KPIs, relatórios e e-mails enviados) <b>são registrados</b> e podem ser auditados.</li>' +
+      '<li>O uso indevido pode gerar responsabilização administrativa, civil e penal, nos termos da lei e das normas internas.</li></ul>';
+  };
+  L.termo = function (depois) {
+    var eu = V.eu;
+    var j = V.janela({ titulo: 'Termo de ciência e responsabilidade', largo: true, semFoco: true,
+      corpo: L.termoHtml() + '<label class="row" style="gap:8px;flex-wrap:nowrap;margin-top:8px"><input type="checkbox" data-li> <b>Li o termo acima e estou ciente das minhas responsabilidades.</b></label>',
+      rodape: '<button class="btn primary" data-ok disabled>' + ic('check') + 'Aceitar e continuar</button>',
+      aoAbrir: function (el, fechar) {
+        var x = el.querySelector('[data-fechar]'); if (x) x.style.display = 'none'; // não dá para pular
+        var li = el.querySelector('[data-li]'), ok = el.querySelector('[data-ok]');
+        li.onchange = function () { ok.disabled = !li.checked; };
+        ok.onclick = function () { eu.termoVision = { versao: L.TERMO_VERSAO, em: new Date().toISOString() }; V.salvar(); V.registrar('Aceite do termo de ciência e responsabilidade', 'versão ' + L.TERMO_VERSAO); fechar(); if (depois) depois(); };
+      } });
+    var scrim = j.el.parentNode.querySelector('.scrim'); if (scrim) scrim.onclick = null;
+  };
   L.exigirCiencia = function (depois) {
+    var eu = V.eu;
+    if (eu && (!V.modoDemo || eu.autoCadastro) && !(eu.termoVision && eu.termoVision.versao === L.TERMO_VERSAO)) { L.termo(function () { L.exigirAviso(depois); }); return; }
+    L.exigirAviso(depois);
+  };
+  L.exigirAviso = function (depois) {
     var c = L.cfg(), eu = V.eu;
     if (!eu || V.modoDemo || (eu.lgpdCiencia && eu.lgpdCiencia.versao === c.versaoAviso)) { if (depois) depois(); return; }
     var j = V.janela({ titulo: 'Aviso de privacidade (LGPD)', largo: true, semFoco: true,

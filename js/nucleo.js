@@ -174,6 +174,12 @@
   };
   V.senhaForte = function (s) { s = String(s || ''); return s.length >= 8 && /[A-Za-zÀ-ú]/.test(s) && /\d/.test(s); };
   V.REGRA_SENHA = 'Senha com pelo menos 8 caracteres, incluindo letras e números.';
+  V.gerarProvisoria = function () {
+    var L = 'abcdefghjkmnpqrstuvwxyz', N = '23456789', t = L + N, b = new Uint8Array(16); crypto.getRandomValues(b);
+    var s = [L[b[0] % L.length], N[b[1] % N.length]]; for (var i = 2; i < 8; i++) s.push(t[b[i] % t.length]);
+    for (var j = s.length - 1; j > 0; j--) { var k = b[8 + j] % (j + 1), x = s[j]; s[j] = s[k]; s[k] = x; }
+    return s.join('');
+  };
   V.definirSenha = function (u, senha) { u.sal = V.uid(); return V.hash(senha, u.sal).then(function (h) { u.senhaHash = h; }); };
   V.conferirSenha = function (u, senha) { if (V.PUBLICO && V.modoDemo) return Promise.resolve(true); if (!u.senhaHash) return Promise.resolve(false); if (u.senhaProvisoria && u.provisoriaAte && u.provisoriaAte < new Date().toISOString()) { V.erroLogin = 'Senha provisória vencida. Peça um novo convite ao diretor.'; return Promise.resolve(false); } return V.hash(senha, u.sal || '').then(function (h) { return h === u.senhaHash; }); };
 

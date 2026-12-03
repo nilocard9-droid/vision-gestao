@@ -88,6 +88,7 @@
       .catch(function (e) { if (e.status === 423 || e.status === 410) V.erroLogin = e.message; return false; });
   };
   /* primeiro acesso: cria o administrador no servidor */
+  SRV.cadastrar = function (d) { return postar('/api/cadastro', d).then(function (j) { return publico().then(function () { return j; }); }); };
   SRV.setup = function (u) {
     return postar('/api/setup', { org: V.S.org, config: V.S.config, usuario: u }).then(function (j) { guardarToken(j.token); return SRV.carregarCompleto(); });
   };

@@ -38,6 +38,49 @@
     };
   }
 
+  /* ================= cadastro na tela de entrada ================= */
+  function cadastro() {
+    var setores = ((V.S.org || {}).setores || []).map(function (x) { return typeof x === 'string' ? x : (x && x.nome) || ''; }).filter(Boolean);
+    V.janela({ titulo: 'Cadastro no VISION', semFoco: false,
+      corpo: '<form data-cad class="grid" style="gap:12px"><p class="muted" style="margin:0">Preencha seus dados. O VISION gera uma <b>senha provisória</b> (vale 24 horas). No primeiro acesso você cria a sua <b>senha definitiva</b> (mínimo de 8 caracteres) e aceita o termo de ciência.</p>' +
+        '<label class="field"><span>Nome completo *</span><input class="input" name="nome" autocomplete="name" required></label>' +
+        '<label class="field"><span>E-mail institucional *</span><input class="input" type="email" name="email" autocomplete="email" required></label>' +
+        '<div class="grid g2"><label class="field"><span>Cargo</span><input class="input" name="cargo"></label>' +
+        '<label class="field"><span>Setor</span>' + (setores.length ? '<select class="input" name="setor"><option value="">— escolha —</option>' + setores.map(function (s) { return '<option>' + esc(s) + '</option>'; }).join('') + '</select>' : '<input class="input" name="setor">') + '</label></div>' +
+        '<small class="muted">Seu cadastro entra como <b>Colaborador</b>. A Direção ou a TI ajusta o seu nível de acesso e os seus projetos.</small></form>',
+      rodape: '<button class="btn" data-n>Cancelar</button><button class="btn primary" data-s>' + ic('check') + 'Gerar senha provisória</button>',
+      aoAbrir: function (el, fechar) {
+        var f = el.querySelector('[data-cad]'), bt = el.querySelector('[data-s]');
+        el.querySelector('[data-n]').onclick = fechar;
+        var enviar = function () {
+          var d = new FormData(f), o = { nome: String(d.get('nome') || '').trim().replace(/\s+/g, ' '), email: String(d.get('email') || '').trim().toLowerCase(), cargo: String(d.get('cargo') || '').trim(), setor: String(d.get('setor') || '').trim() };
+          if (o.nome.length < 5 || o.nome.indexOf(' ') < 0) { V.toast('Informe nome e sobrenome.'); return; }
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email)) { V.toast('Informe um e-mail válido.'); return; }
+          bt.disabled = true;
+          var feito = function (r) { fechar(); V.registrar && V.eu && V.registrar('Autocadastro', o.nome); mostrarProvisoria(r.id, o.nome, r.senha, r.validade); };
+          var erro = function (e) { bt.disabled = false; V.toast((e && e.message) || 'Não consegui cadastrar.'); };
+          if (V.SRV && V.SRV.ativo) { V.SRV.cadastrar(o).then(feito, erro); return; }
+          if (V.S.usuarios.some(function (u) { return String(u.email || '').toLowerCase() === o.email; })) { erro(new Error('Já existe cadastro com este e-mail. Entre pelo seu nome.')); return; }
+          var senha = V.gerarProvisoria(), validade = new Date(Date.now() + 24 * 3600e3).toISOString();
+          var u = { id: V.uid(), nome: o.nome, email: o.email, cargo: o.cargo, setor: o.setor, papel: 'colaborador', chefeId: '', ativo: true, cor: '#164C72', criadoEm: new Date().toISOString(), senhaProvisoria: true, provisoriaAte: validade, credenciadoEm: null, autoCadastro: true };
+          V.definirSenha(u, senha).then(function () { V.S.usuarios.push(u); V.salvar(); feito({ id: u.id, senha: senha, validade: validade }); }, erro);
+        };
+        bt.onclick = enviar; f.onsubmit = function (e) { e.preventDefault(); enviar(); };
+      } });
+  }
+  function mostrarProvisoria(id, nome, senha, validade) {
+    V.janela({ titulo: 'Cadastro feito', semFoco: true,
+      corpo: '<p style="margin-top:0">Olá, <b>' + esc(nome.split(' ')[0]) + '</b>. Esta é a sua <b>senha provisória</b>:</p>' +
+        '<div class="senha-prov"><code data-sp>' + esc(senha) + '</code><button class="btn sm" data-copiar>' + ic('copiar') + 'Copiar</button></div>' +
+        '<p class="muted">Vale até <b>' + esc(V.dataHora ? V.dataHora(validade) : validade) + '</b>. Anote agora: ela não aparece de novo.</p>' +
+        '<ol class="passos-cad"><li>Clique em <b>Entrar agora</b>, escolha o seu nome e digite a senha provisória.</li><li>Crie a sua <b>senha definitiva</b> (mínimo de 8 caracteres, com letras e números).</li><li>Leia e aceite o <b>termo de ciência e responsabilidade</b> do VISION.</li></ol>',
+      rodape: '<button class="btn primary" data-entrar>' + ic('seta') + 'Entrar agora</button>',
+      aoAbrir: function (el, fechar) {
+        el.querySelector('[data-copiar]').onclick = function () { V.copiar(senha); };
+        el.querySelector('[data-entrar]').onclick = function () { fechar(); try { localStorage.setItem('vision-ultimo', id); } catch (e) { /* ok */ } telaLogin(); };
+      } });
+  }
+
   /* ================= login ================= */
   function telaLogin() {
     var janelas = V.$('#modal-root'); if (janelas) janelas.textContent = ''; // nada da pessoa anterior fica na tela
@@ -49,6 +92,7 @@
       '<form class="card login-form" data-f>' + '' + '<div class="field"><span>Quem está acessando?</span><label class="search-box" style="max-width:none"><span class="sr">Buscar usuário</span>' + ic('busca') + '<input class="input" data-busca placeholder="Buscar pelo nome"></label></div>' +
       '<div class="user-pick" data-lista></div><label class="field"' + (V.PUBLICO && V.modoDemo ? ' hidden' : '') + '><span>Senha</span><input class="input" type="password" name="senha" autocomplete="current-password"></label>' +
       '<button class="btn primary block" type="submit">' + ic('seta') + 'Entrar</button>' +
+      '<button class="btn block" type="button" data-cadastrar>' + ic('usuario') + 'Cadastrar</button>' +
       (V.PUBLICO ? '' : V.modoDemo ? '<button class="btn block" type="button" data-sair-demo>' + ic('sair') + 'Sair da demonstração</button>' : '<hr class="gold" style="margin:4px 0"><button class="btn gold block" type="button" data-demo>' + ic('raio') + 'Explorar plataforma de demonstração</button>') +
       '</form><small class="muted">Site público: os dados ficam só neste navegador e não passam para outros computadores. Não registre dados reais do hospital nem de pacientes.</small></div></div>';
     brilho(); V.$('[data-tema]').onclick = alternarTema; ligarDemo();
@@ -59,6 +103,7 @@
       V.$$('[data-u]', lista).forEach(function (b) { b.onclick = function () { sel = b.dataset.u; desenhar(); if (!(V.PUBLICO && V.modoDemo)) V.$('[name=senha]').focus(); }; });
     }
     busca.oninput = desenhar; desenhar();
+    V.$('[data-cadastrar]').onclick = cadastro;
     V.$('[data-f]').onsubmit = function (e) {
       e.preventDefault(); var u = V.usuario(sel); if (!u) { V.toast('Escolha o usuário.'); return; }
       var digitada = V.$('[name=senha]').value; V.erroLogin = null;
@@ -568,7 +613,7 @@
   function sairDemo() { try { if (V.PUBLICO) sessionStorage.setItem('vision-fora-demo', '1'); sessionStorage.removeItem('vision-modo'); sessionStorage.removeItem(SESSAO); } catch (e) { /* ok */ } location.hash = ''; location.reload(); }
   V.sairDemo = sairDemo;
 
-  var DEMO_VERSAO = 20; // muda quando a demonstração muda: a base de demonstração é recriada
+  var DEMO_VERSAO = 25; // muda quando a demonstração muda: a base de demonstração é recriada
   var demoReal = null;
   /* (conteúdo interno removido) */
   function demoPadrao() {

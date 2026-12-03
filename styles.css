@@ -1042,3 +1042,26 @@ tr.clicavel { cursor: pointer; } tr.clicavel:hover td { background: var(--surfac
 
 .sim-aviso { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; border-left: 4px solid #C98A12; }
 .sim-aviso > div { flex: 1; }
+
+/* cadastro e termo */
+.senha-prov { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 12px 14px; border: 1.5px dashed var(--ouro); border-radius: 12px; }
+.senha-prov code { font-size: 26px; letter-spacing: .12em; font-weight: 700; flex: 1; }
+.passos-cad { margin: 8px 0 0; padding-left: 20px; line-height: 1.6; }
+.termo-alerta { display: flex; gap: 10px; align-items: flex-start; }
+.termo-lista { line-height: 1.65; padding-left: 20px; }
+.termo-lista li { margin-bottom: 4px; }
+
+/* alinhamento por projeto */
+.alin-itens { display: flex; flex-wrap: wrap; gap: 8px; }
+.alin-item { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; }
+.alin-item.ok { opacity: .7; }
+.alin-lista { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+.alin-proj .cor { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.alin-checks { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+.alin-ck { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--bad, #C0392B) 14%, transparent); }
+.alin-ck.ok { background: color-mix(in srgb, var(--ok, #2F8A5F) 14%, transparent); }
+.alin-falta ul { margin: 4px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
+
+button.alin-ck { border: 0; color: inherit; font: inherit; font-size: 11.5px; cursor: pointer; }
+button.alin-ck:hover { outline: 1px solid var(--bad, #C0392B); }
+.alin-falta a { color: inherit; text-decoration: underline dotted; }
