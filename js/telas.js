@@ -169,7 +169,7 @@
       }).join('') + '</tbody></table></div>';
   }
   function kanban(lista) {
-    return '<div class="kanban">' + V.STATUS.filter(function (s) { return s.id !== 'cancelada'; }).map(function (s) {
+    return '<div class="kanban">' + V.STATUS.filter(function (s) { return s.id !== 'cancelada' && (!filtros.status || s.id === filtros.status); }) /* filtro de status (ex.: clique no gráfico): só aquela faixa */.map(function (s) {
       var col = lista.filter(function (t) { return t.status === s.id; });
       return '<div class="kcol" data-col="' + s.id + '"><h3>' + V.badgeStatus(s.id) + '<span class="badge">' + col.length + '</span></h3>' + col.map(function (t) {
         return '<div class="kcard p-' + t.prioridade + '" draggable="' + V.podeAtualizarTarefa(t) + '" data-tarefa="' + t.id + '" data-id="' + t.id + '"><b>' + esc(t.titulo) + '</b><span class="kproj">' + V.tagProjeto(t) + '</span>' +
