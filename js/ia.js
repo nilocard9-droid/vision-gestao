@@ -437,7 +437,7 @@
       reunioes: V.reunioesVisiveis().sort(function (a, b) { return String(b.data).localeCompare(String(a.data)); }).slice(0, 30).map(function (r) { return { id: r.id, titulo: r.titulo, data: r.data, tem_ata: !!r.ata }; }),
       planejamento_estrategico: V.ESTR ? V.ESTR.resumoIA() : null,
       financeiro: V.FIN ? V.FIN.resumoIA() : null,
-      instituicao: V.S.org.nome, usuario_atual: { nome: V.eu.nome, papel: V.PAPEIS[V.eu.papel].nome, cargo: V.eu.cargo, email: V.eu.email },
+      instituicao: V.S.org.nome, usuario_atual: { nome: V.eu.nome, papel: V.nivelNome(V.eu), cargo: V.eu.cargo, email: V.eu.email },
       regras_cobranca: V.S.config.cobranca,
       pessoas: users.map(function (u) { return { id: u.id, nome: u.nome, cargo: u.cargo, papel: u.papel, setor: u.setor, email: u.email, chefe: V.nome(u.chefeId) }; }),
       projetos: proj.map(function (p) { return { id: p.id, nome: p.nome, chefe: V.nome(p.chefeId), coordenadores: (p.coordenadores || []).map(V.nome), status: p.status, inicio: p.inicio, fim: p.fim, descricao: (p.descricao || '').slice(0, 300) }; }),

@@ -40,7 +40,7 @@
   /* eixos que o projeto atende: KPI → objetivo → eixo, na ordem dos eixos */
   ES.eixosDoProjeto = function (p) {
     if (!ES.dados()) return [];
-    var ids = ES.kpisDoProjeto(p).map(function (k) { var o = ES.objetivo(k.objetivoId); return o && o.eixoId; }).filter(Boolean);
+    var ids = ES.kpisDoProjeto(p).map(function (k) { var o = ES.objetivo(k.objetivoId); return o && o.eixoId; }).concat(((p && p.objetivoIds) || []).map(function (id) { var o = ES.objetivo(id); return o && o.eixoId; })).filter(Boolean);
     return E().eixos.filter(function (x) { return ids.indexOf(x.id) >= 0; });
   };
   ES.seloEixos = function (p, cls) {
@@ -49,6 +49,38 @@
     var cor = function (c) { return /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#B88A4A'; };
     return '<div class="proj-eixos ' + (cls || '') + '">' + xs.map(function (x) { return '<span class="proj-eixo" style="--cor:' + cor(x.cor) + '" title="' + esc(ES.nomeEixo(x) + (x.descricao ? ' — ' + x.descricao : '')) + '">Eixo ' + ES.numEixo(x) + ' · ' + esc(x.nome) + '</span>'; }).join('') + '</div>';
   };
+  /* KPIs relacionados: os ligados ao projeto + os dos objetivos do projeto */
+  ES.kpisRelacionados = function (p) {
+    if (!ES.dados() || !p) return [];
+    var out = ES.kpisDoProjeto(p).slice(), obs = p.objetivoIds || [];
+    E().kpis.forEach(function (k) { if (obs.indexOf(k.objetivoId) >= 0 && out.indexOf(k) < 0) out.push(k); });
+    return out;
+  };
+  ES.botaoKpis = function (p, grande) {
+    if (!ES.dados() || !p) return '';
+    var n = ES.kpisRelacionados(p).length;
+    return '<span class="btn ' + (grande ? '' : 'sm ') + 'kpi-ic' + (n ? '' : ' vazio') + '" role="button" tabindex="0" data-kpis-proj="' + esc(p.id) + '" title="KPIs relacionados ao projeto (' + n + ')">' + ic('grafico', 'ic-sm') + 'KPIs<span class="w5-n">' + n + '</span></span>';
+  };
+  ES.janelaKpisProjeto = function (id) {
+    var p = V.projeto(id); if (!p) return;
+    var ks = ES.kpisRelacionados(p), fs = ks.map(ES.farol), q = function (c) { return fs.filter(function (f) { return f.cls === c; }).length; };
+    V.janela({ titulo: 'KPIs relacionados — ' + p.nome, largo: true,
+      corpo: (ks.length ? '<div class="estr-eixo-res"><span>' + bola('ok') + q('ok') + ' no alvo</span><span>' + bola('warn') + q('warn') + ' em atenção</span><span>' + bola('bad') + q('bad') + ' fora da meta</span><span>' + bola('none') + q('none') + ' sem medição</span></div>' +
+        '<div class="table-wrap"><table class="tb"><thead><tr><th></th><th>KPI</th><th>Objetivo · eixo</th><th>Último</th><th>Meta</th><th>Atingimento</th></tr></thead><tbody>' + ks.map(function (k) {
+          var f = ES.farol(k), o = ES.objetivo(k.objetivoId), ex = ES.eixoDoKpi(k);
+          return '<tr class="clicavel" data-k="' + k.id + '"><td>' + bola(f.cls, f.nome) + '</td><td><b>' + esc(k.nome) + '</b><div class="t-sub">' + esc(f.nome) + '</div></td><td><small>' + esc((o || {}).nome || '—') + (ex ? '<br><span class="muted"><i class="pt" style="background:' + esc(ex.cor) + '"></i>Eixo ' + ES.numEixo(ex) + ' · ' + esc(ex.nome) + '</span>' : '') + '</small></td>' +
+            '<td class="num">' + (f.ultimo ? fmt(f.ultimo.valor, k.unidade) : '—') + '</td><td class="num">' + fmt(num(k.meta), k.unidade) + '</td><td style="min-width:100px">' + (f.ating != null ? '<div class="progress"><i style="width:' + Math.min(100, f.ating) + '%;background:' + COR_FAROL[f.cls] + '"></i></div><small class="num">' + f.ating + '%</small>' : '—') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' : '<div class="empty">' + ic('grafico') + 'Este projeto ainda não tem KPI relacionado.</div>'),
+      aoAbrir: function (el, fechar) { V.$$('[data-k]', el).forEach(function (tr) { tr.onclick = function () { fechar(); ES.detalheKpi(tr.dataset.k); }; }); } });
+  };
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-kpis-proj]'); if (!b || !V.eu) return;
+    e.preventDefault(); e.stopPropagation(); ES.janelaKpisProjeto(b.dataset.kpisProj);
+  }, true);
+  document.addEventListener('keydown', function (e) {
+    var b = (e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('[data-kpis-proj]'); if (!b || !V.eu) return;
+    e.preventDefault(); e.stopPropagation(); ES.janelaKpisProjeto(b.dataset.kpisProj);
+  }, true);
   ES.projetosDoKpi = function (k) { return V.projetosVisiveis().filter(function (p) { return (p.kpiIds || []).indexOf(k.id) >= 0; }); };
   /* KPI da ação: o dela; senão o primeiro KPI do projeto */
   ES.kpiDaAcao = function (t) { var k = ES.kpi(t.kpiId); if (k) return k; var ks = ES.kpisDoProjeto(V.projeto(t.projetoId)); return ks[0] || null; };
@@ -99,7 +131,7 @@
     var achaId = function (lista, nome) { var x = (lista || []).find(function (i) { return sem(i.nome) === sem(nome); }); return x ? x.id : V.uid(); };
     var pessoa = function (nome) { if (!nome) return ''; var s = sem(nome), u = V.S.usuarios.find(function (x) { return sem(x.nome) === s || (x.email && sem(x.email) === s); }) || V.S.usuarios.find(function (x) { return s.length > 3 && sem(x.nome).indexOf(s) === 0; }); return u ? u.id : ''; };
     var e = { titulo: raw.titulo || antiga.titulo || 'Planejamento Estratégico', missao: raw.missao || '', visao: raw.visao || '', valores: [].concat(raw.valores || []).map(String).map(function (s) { return s.trim(); }).filter(Boolean),
-      periodo: { inicio: (raw.periodo && raw.periodo.inicio) || '', fim: (raw.periodo && raw.periodo.fim) || '' }, eixos: [], objetivos: [], setores: [], kpis: [], exemplo: !!raw.exemplo };
+      periodo: { inicio: (raw.periodo && raw.periodo.inicio) || '', fim: (raw.periodo && raw.periodo.fim) || '' }, eixos: [], objetivos: [], setores: [], kpis: [], exemplo: !!raw.exemplo, documentoOficial: raw.documentoOficial || antiga.documentoOficial || '', analise: Array.isArray(raw.analise) ? raw.analise : (antiga.analise || []) };
     (raw.eixos || []).forEach(function (x, i) { if (!x || !String(x.nome || '').trim()) return; e.eixos.push({ id: achaId(antiga.eixos, x.nome), nome: String(x.nome).trim(), cor: /^#[0-9a-f]{6}$/i.test(x.cor || '') ? x.cor : CORES_EIXO[i % CORES_EIXO.length], descricao: x.descricao || '' }); });
     var eixoPor = function (n) { var s = sem(n); return (e.eixos.find(function (x) { return sem(x.nome) === s; }) || {}).id || ''; };
     (raw.objetivos || []).forEach(function (x) { if (!x || !String(x.nome || '').trim()) return; e.objetivos.push({ id: achaId(antiga.objetivos, x.nome), nome: String(x.nome).trim(), perspectiva: ES.PERSP.some(function (p) { return p.id === x.perspectiva; }) ? x.perspectiva : (ES.perspDe(x.perspectiva) || 'pro'), eixoId: eixoPor(x.eixo), descricao: x.descricao || '', _contribui: [].concat(x.contribuiPara || []) }); });
@@ -169,7 +201,7 @@
   ES.kpiPorNome = function (e, nome) { var s = sem(nome); return (e || E()).kpis.find(function (k) { return sem(k.nome) === s; }); };
 
   /* =================== fluxograma do desdobramento (árvore com coordenadas) =================== */
-  var COLS = [['plano', 'Planejamento'], ['eixo', 'Eixos estratégicos'], ['obj', 'Objetivos (BSC)'], ['kpi', 'KPIs por setor'], ['proj', 'Projetos'], ['acao', 'Ações']];
+  var COLS = [['plano', 'Planejamento'], ['eixo', 'Mapa Estratégico'], ['obj', 'Objetivos (BSC)'], ['kpi', 'KPIs por setor'], ['proj', 'Projetos'], ['acao', 'Ações']];
   ES.arvore = function (f) {
     f = f || {}; var e = E(), projs = V.projetosVisiveis(), acs = V.tarefasVisiveis().filter(function (t) { return t.status !== 'cancelada' && (f.concluidas !== false || t.status !== 'concluida'); });
     var no = function (tipo, id, rot, sub, cor, extra) { return Object.assign({ tipo: tipo, id: id, rot: rot, sub: sub || '', cor: cor || '', filhos: [] }, extra || {}); };
@@ -387,6 +419,13 @@
       aoAbrir: function (el, fechar) { el.querySelector('[data-n]').onclick = fechar; V.$$('[data-op]', el).forEach(function (b) { b.onclick = function () { fechar(); var o = b.dataset.op; if (o === 'docs') ES.importarDocs(); else if (o === 'xl') ES.importarExcel(); else ES.excel(ES.dados() ? 'modelo' : 'vazio'); }; }); } });
   };
   /* análise crítica do plano pela IA, só com os dados do VISION */
+  /* análise de alinhamento com IA: só os números do VISION, nada inventado */
+  ES.analisarAlinhamento = function () {
+    if (!ES.dados()) { V.toast('Importe ou cadastre o plano antes.'); return; }
+    var a = ES.alinhamento(), e = E(), nomes = function (l, f, m) { return l.slice(0, m).map(f).join('; ') + (l.length > m ? '; + ' + (l.length - m) + ' outros' : ''); };
+    var dados = 'Índice de alinhamento: ' + a.indice + '%. Objetivos: ' + e.objetivos.length + ' (sem KPI: ' + a.objSemKpi.length + (a.objSemKpi.length ? ' — ' + nomes(a.objSemKpi, function (o) { return o.nome; }, 20) : '') + '). KPIs: ' + e.kpis.length + ' (sem projeto: ' + a.kpiSemProj.length + (a.kpiSemProj.length ? ' — ' + nomes(a.kpiSemProj, function (k) { return k.nome; }, 30) : '') + '). Projetos ativos: ' + a.projs.length + ' (sem KPI: ' + a.projSemKpi.length + (a.projSemKpi.length ? ' — ' + nomes(a.projSemKpi, function (p) { return p.nome; }, 30) : '') + '). Ações: ' + a.acs.length + ' (sem KPI: ' + a.acSem.length + ').';
+    V.assistenteCom('Faça a ANÁLISE DE ALINHAMENTO estratégia ↔ execução do VISION. Números calculados pelo sistema: ' + dados + ' Use também planejamento_estrategico, projetos e tarefas do contexto. Estrutura: 1) leitura do índice e de cada componente (objetivos com KPI, KPIs com projeto, projetos com KPI, ações ligadas a KPI); 2) onde está o desalinhamento, por eixo do Mapa Estratégico e por perspectiva do BSC, citando os nomes exatos; 3) sugestões concretas: qual KPI ligar a qual projeto, qual objetivo precisa de KPI ou de projeto, quais ações ligar — sempre com nomes que existem no VISION; 4) prioridades (o que fazer primeiro). Regra: use SOMENTE os dados do VISION; não invente números, nomes, metas ou KPIs; quando faltar dado, diga que falta.', [], 'relatorio-gerencial');
+  };
   ES.analisarPlano = function () {
     if (!ES.dados()) { V.toast('Importe ou cadastre o plano antes.'); return; }
     V.assistenteCom('Faça a ANÁLISE DO PLANO ESTRATÉGICO do VISION (dados em planejamento_estrategico, projetos, tarefas e financeiro do contexto). Estrutura: 1) coerência missão → visão → eixos → objetivos (algum eixo fraco ou objetivo solto?); 2) Balanced Scorecard: equilíbrio entre as 4 perspectivas e a lógica de causa e efeito; 3) KPIs: metas sem base, KPIs fora da meta e tendência das medições, objetivos sem KPI; 4) execução: KPIs sem projeto, projetos sem KPI, ações atrasadas que travam KPIs; 5) riscos para cumprir a visão no prazo do plano; 6) recomendações priorizadas (o que fazer nos próximos 90 dias, quem deve agir). Cite os nomes dos KPIs, objetivos e projetos. Use só os dados do VISION; o que faltar, liste como lacuna.', [], 'doc-executivo');
@@ -520,7 +559,7 @@
     var obs = e.objetivos.filter(function (o) { return o.eixoId === id; }).sort(function (a, b) { return ES.PERSP.indexOf(persp(a.perspectiva)) - ES.PERSP.indexOf(persp(b.perspectiva)); });
     var ks = e.kpis.filter(function (k) { return obs.some(function (o) { return o.id === k.objetivoId; }); }), fs = ks.map(ES.farol), q = function (c) { return fs.filter(function (f) { return f.cls === c; }).length; };
     V.janela({ titulo: 'Eixo ' + ES.numEixo(ex) + ' — ' + ex.nome, largo: true,
-      corpo: (ex.descricao ? '<p class="muted" style="margin-top:0">' + esc(ex.descricao) + '</p>' : '') +
+      corpo: (ex.descricao ? '<p class="muted" style="margin-top:0">' + esc(ex.descricao) + '</p>' : '') + (V.W5H2 && V.W5H2.resumo ? V.W5H2.resumo('eixo', id) : '') +
         '<div class="estr-eixo-res"><span>' + bola('ok') + q('ok') + ' no alvo</span><span>' + bola('warn') + q('warn') + ' em atenção</span><span>' + bola('bad') + q('bad') + ' fora da meta</span><span>' + bola('none') + q('none') + ' sem medição</span></div>' +
         (obs.length ? obs.map(function (o) {
           var kk = e.kpis.filter(function (k) { return k.objetivoId === o.id; });
@@ -643,25 +682,130 @@
       rodape: ES.podeEditar() ? '<button class="btn" data-e>' + ic('editar') + 'Editar</button>' : '', aoAbrir: function (el, fechar) { V.$$('[data-k]', el).forEach(function (a) { a.onclick = function (ev) { ev.preventDefault(); fechar(); ES.detalheKpi(a.dataset.k); }; }); var b = el.querySelector('[data-e]'); if (b) b.onclick = function () { fechar(); ES.editar('objetivo', o); }; } });
   }
 
+  /* análise estratégica do documento (texto integral, como está no arquivo) */
+  function analiseHtml(e) {
+    var A = e.analise || []; if (!A.length) return '';
+    var doc = e.documentoOficial && /^[\w\/.-]+\.pdf$/i.test(e.documentoOficial) ? '<a class="btn sm" href="' + esc(e.documentoOficial) + '" target="_blank" rel="noopener" data-nao-abre data-doc-oficial title="Abrir o documento oficial do Planejamento Estratégico">' + ic('pdf', 'ic-sm') + 'Documento oficial (PDF)</a>' : '';
+    return '<details class="estr-analise-d"><summary class="sec-title">' + ic('arquivo') + 'Análise estratégica do plano <small class="muted" style="font-weight:400;font-size:13px">texto integral do documento · ' + A.length + ' seções</small><span class="spacer"></span>' + doc + '</summary><div class="estr-analise">' + A.map(function (s) {
+      var t = s.tabela ? '<div class="table-wrap"><table class="tb"><thead><tr>' + s.tabela.cab.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + s.tabela.linhas.map(function (l) { return '<tr>' + l.map(function (v, i) { return '<td' + (i ? ' class="num"' : '') + '>' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '';
+      return '<details class="card"><summary><b>' + esc(s.titulo) + '</b><small class="muted">' + ((s.itens || []).length + (s.tabela ? s.tabela.linhas.length : 0)) + ' itens</small></summary>' + ((s.itens || []).length ? '<ul>' + s.itens.map(function (i) { return '<li>' + esc(i) + '</li>'; }).join('') + '</ul>' : '') + t + '</details>';
+    }).join('') + '</div></details>';
+  }
+  /* ---------- SIMULAÇÃO (só na demonstração): mostra o sistema funcionando sem tocar nos dados dos arquivos ---------- */
+  ES.simulando = function () { return !!(V.modoDemo && ES.dados() && E().simulacao); };
+  /* aplica ou retira os dados fictícios de estudo; tudo marcado (sim / _sim*) para sair sem deixar rastro */
+  ES.aplicarSimulacao = function (liga) {
+    if (!V.modoDemo || !ES.dados()) return false;
+    var e = E(), hoje = new Date(), dia = function (n) { return new Date(Date.now() + n * 864e5); }, iso = function (n) { return V.iso(dia(n)); };
+    if (liga && e.simulacao) return false;
+    if (!liga && !e.simulacao) return false;
+    if (liga) {
+      /* 1) KPIs: 12 meses de medições, com perfis variados (no alvo, atenção, fora da meta, sem medição) */
+      var per = function (k) { var d = new Date(hoje.getFullYear(), hoje.getMonth() - k, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+      var perfis = [1.08, 1.02, 0.97, 0.93, 0.82, 0.7, 1.15, null];
+      e.kpis.forEach(function (k, i) {
+        var meta = num(k.meta); if (meta == null || meta === 0) return;
+        var r = perfis[i % perfis.length]; if (r == null) return; // alguns ficam sem medição, como na vida real
+        var menor = k.polaridade === 'menor', ms = [];
+        for (var j = 11; j >= 0; j--) { var onda = 1 + 0.03 * Math.sin((i + j) * 1.7), f = r * (0.8 + 0.2 * (11 - j) / 11) * onda, v = menor ? meta / f : meta * f; ms.push({ periodo: per(j), valor: Math.round(v * 100) / 100, sim: true }); }
+        k.medicoes = (k.medicoes || []).filter(function (m) { return !m.sim; }).concat(ms);
+      });
+      /* 2) ações: andamento, prazos (algumas atrasadas e vencendo), histórico de atualizações */
+      V.S.tarefas.forEach(function (t, i) {
+        if (t._simAntes) return;
+        t._simAntes = { status: t.status, progresso: t.progresso == null ? null : t.progresso, prazo: t.prazo || null, inicio: t.inicio || null, concluidaEm: t.concluidaEm || null, nAt: (t.atualizacoes || []).length };
+        var x = i % 20;
+        t.status = x < 6 ? 'concluida' : x < 13 ? 'andamento' : x < 15 ? 'aguardando' : 'afazer';
+        t.progresso = t.status === 'concluida' ? 100 : t.status === 'andamento' ? 15 + (i * 13) % 75 : t.status === 'aguardando' ? 40 : 0;
+        t.inicio = iso(-60 - (i % 40));
+        t.prazo = t.status === 'concluida' ? iso(-5 - (i % 30)) : x === 13 || x === 16 || x === 18 ? iso(-3 - (i % 12)) : x === 7 || x === 15 || x === 9 ? iso(1 + (i % 3)) : iso(10 + (i * 7) % 120);
+        if (t.status === 'concluida') t.concluidaEm = dia(-6 - (i % 30)).toISOString();
+        var quem = t.responsavelId || t.criadorId;
+        t.atualizacoes = (t.atualizacoes || []).concat([
+          { id: V.uid(), autorId: quem, em: dia(-20 - (i % 15)).toISOString(), texto: '[SIMULAÇÃO] Ação iniciada; levantamento das informações necessárias.', progresso: Math.min(t.progresso, 10), sim: true },
+          { id: V.uid(), autorId: quem, em: dia(-2 - (i % 9)).toISOString(), texto: t.status === 'concluida' ? '[SIMULAÇÃO] Ação concluída; evidências registradas.' : t.status === 'aguardando' ? '[SIMULAÇÃO] Aguardando retorno de outra área para seguir.' : t.status === 'andamento' ? '[SIMULAÇÃO] Em execução; ' + t.progresso + '% concluído.' : '[SIMULAÇÃO] Ainda não iniciada.', progresso: t.progresso, status: t.status, sim: true }]);
+      });
+      /* 3) 5W2H dos eixos e dos projetos (só onde estiver vazio) */
+      var vazio = function (w) { return !w || !Object.keys(w).some(function (k) { return String(w[k] || '').trim(); }); };
+      e.eixos.forEach(function (x) {
+        if (!vazio(x.w5h2)) return;
+        var obs = e.objetivos.filter(function (o) { return o.eixoId === x.id; }), ks = e.kpis.filter(function (k) { return obs.some(function (o) { return o.id === k.objetivoId; }); });
+        x.w5h2 = { what: '[SIMULAÇÃO] ' + x.nome, why: '[SIMULAÇÃO] ' + (obs.map(function (o) { return o.nome; }).join('; ') || 'Objetivos do eixo'), where: '[SIMULAÇÃO] Áreas ligadas aos ' + ks.length + ' KPIs do eixo', when: '[SIMULAÇÃO] ' + (e.periodo.inicio ? V.data(e.periodo.inicio) + ' a ' + V.data(e.periodo.fim) : 'Ciclo do planejamento'), who: '[SIMULAÇÃO] Direção e gerentes dos projetos do eixo', how: '[SIMULAÇÃO] Projetos e ações do eixo, acompanhados pelos KPIs', howMuch: '[SIMULAÇÃO] Orçamento a definir' };
+        x._simW5 = true;
+      });
+      V.S.projetos.forEach(function (p) {
+        if (!vazio(p.w5h2)) return;
+        p.w5h2 = { what: '[SIMULAÇÃO] ' + p.nome, why: '[SIMULAÇÃO] ' + (ES.kpisRelacionados(p).slice(0, 2).map(function (k) { return k.nome; }).join('; ') || 'Objetivo do projeto'), who: '[SIMULAÇÃO] ' + V.nome(p.chefeId), how: '[SIMULAÇÃO] Ações do projeto' };
+        p._simW5 = true;
+      });
+      /* 4) reuniões de acompanhamento */
+      var dir = V.S.usuarios.filter(function (u) { return u.papel === 'gestor' && !u.global; }), ger = V.S.usuarios.filter(function (u) { return u.papel === 'coordenador'; });
+      var part = dir.concat(ger.slice(0, 4)).map(function (u) { return u.id; }), dono = (dir[0] || V.eu || {}).id;
+      var ps = V.S.projetos.slice(0, 6);
+      [[-28, 'Reunião mensal do Planejamento Estratégico'], [-7, 'Acompanhamento dos KPIs do BSC'], [6, 'Revisão dos projetos atrasados']].forEach(function (r, j) {
+        V.S.reunioes.push({ id: V.uid(), titulo: '[SIMULAÇÃO] ' + r[1], data: dia(r[0]).toISOString().slice(0, 11) + '09:00', local: 'Sala da Diretoria', projetoId: (ps[j] || {}).id || '', participantes: part, criadorId: dono, criadoEm: dia(r[0] - 5).toISOString(),
+          pauta: e.eixos.map(function (x, n) { return (n + 1) + '. ' + x.nome; }).join('\n'),
+          ata: r[0] < 0 ? '[SIMULAÇÃO] Revisados os faróis dos KPIs por eixo do Mapa Estratégico e as ações em atraso. Encaminhamentos registrados nas ações dos projetos.' : '', acoes: [], sim: true });
+      });
+      e.simulacao = { em: new Date().toISOString() };
+    } else {
+      e.kpis.forEach(function (k) { if (k.medicoes) k.medicoes = k.medicoes.filter(function (m) { return !m.sim; }); });
+      V.S.tarefas.forEach(function (t) {
+        var a = t._simAntes; if (!a) return;
+        ['status', 'progresso', 'prazo', 'inicio', 'concluidaEm'].forEach(function (c) { if (a[c] == null) delete t[c]; else t[c] = a[c]; });
+        t.atualizacoes = (t.atualizacoes || []).filter(function (x) { return !x.sim; });
+        delete t._simAntes;
+      });
+      e.eixos.forEach(function (x) { if (x._simW5) { delete x.w5h2; delete x._simW5; } });
+      V.S.projetos.forEach(function (p) { if (p._simW5) { delete p.w5h2; delete p._simW5; } });
+      V.S.reunioes = V.S.reunioes.filter(function (r) { return !r.sim; });
+      delete e.simulacao;
+    }
+    V.S.config.estrategia = e;
+    return true;
+  };
+  ES.alternarSimulacao = function () {
+    if (!V.modoDemo || !ES.dados()) return;
+    var liga = !E().simulacao;
+    ES.aplicarSimulacao(liga);
+    gravar(E(), liga ? 'Simulação de demonstração ligada' : 'Simulação de demonstração desligada');
+    V.toast(liga ? 'SIMULAÇÃO ligada: dados fictícios para estudo e análise funcional.' : 'Simulação desligada: de volta aos dados dos arquivos.');
+    V.rota();
+  };
+  ES.avisoSimulacao = function () {
+    return ES.simulando() ? '<div class="notice warn sim-aviso">' + ic('alerta') + '<div><b>SIMULAÇÃO</b> — dados fictícios para estudo e análise funcional: medições dos KPIs, andamento e prazos das ações, 5W2H vazios e reuniões marcadas [SIMULAÇÃO]. Não são dados do BSC nem do Planejamento Estratégico.</div><button class="btn sm" data-sim-desliga>Voltar aos dados reais</button></div>' : '';
+  };
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-sim-alterna],[data-sim-desliga]')) { e.preventDefault(); ES.alternarSimulacao(); } });
+  /* documento oficial: confere se o PDF está na pasta antes de abrir */
+  document.addEventListener('click', function (e) {
+    var l = e.target.closest && e.target.closest('[data-doc-oficial]'); if (!l) return;
+    e.preventDefault(); e.stopPropagation();
+    var url = l.getAttribute('href'), w = window.open('', '_blank');
+    fetch(url, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+      if (r.ok) { if (w) w.location = url; else location.href = url; }
+      else { if (w) w.close(); V.toast('PDF oficial ainda não está na pasta: salve o Planejamento Estratégico em PDF como VISION/' + url + '.'); }
+    }).catch(function () { if (w) w.close(); V.toast('Não consegui abrir o PDF oficial.'); });
+  }, true);
   function visao(c) {
     var e = E(), a = ES.alinhamento(), fs = e.kpis.map(ES.farol), n = function (cls) { return fs.filter(function (f) { return f.cls === cls; }).length; };
     c.innerHTML = '<div class="estr-hero card"><div><small class="estr-kicker">' + esc(V.S.org.nome || '') + (e.periodo.inicio ? ' · ' + V.data(e.periodo.inicio) + ' a ' + V.data(e.periodo.fim) : '') + '</small><h2>' + esc(e.titulo) + '</h2>' +
         (e.missao ? '<p><b>Missão.</b> ' + esc(e.missao) + '</p>' : '') + (e.visao ? '<p><b>Visão.</b> ' + esc(e.visao) + '</p>' : '') + ((e.valores || []).length ? '<div class="estr-valores">' + e.valores.map(function (v) { return '<span>' + esc(v) + '</span>'; }).join('') + '</div>' : '') + '</div>' +
-        '<div class="estr-indice" title="Média de: objetivos com KPI, KPIs com projeto, projetos com KPI e ações ligadas a KPI"><svg viewBox="0 0 120 120" width="120" height="120"><circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" stroke-width="11"/><circle cx="60" cy="60" r="50" fill="none" stroke="var(--ouro)" stroke-width="11" stroke-linecap="round" stroke-dasharray="' + (a.indice * 3.1416).toFixed(1) + ' 400" transform="rotate(-90 60 60)"/><text x="60" y="66" text-anchor="middle" class="estr-indice-n">' + a.indice + '%</text></svg><b>Índice de alinhamento</b><small class="muted">estratégia ↔ execução</small><div class="row" style="gap:6px;margin-top:8px;justify-content:center">' + X.botoesSaida() + '</div></div></div>' + '<div class="estr-hero-acoes">' + (ES.podeEditar() ? '<button class="btn gold" data-imp-plano>' + ic('upload') + 'Importar plano estratégico</button>' : '') + '<button class="btn ai-btn" data-analise-plano>' + ic('ia') + 'Análise do plano estratégico (IA)</button><button class="btn ai-btn" data-projetos-plano>' + ic('projetos') + 'Sugerir projetos a partir do plano</button></div>' +
-      '<h2 class="sec-title">' + ic('grafico') + 'Indicadores (KPIs) do planejamento<span class="spacer"></span><a class="btn sm" href="#/estrategia?aba=kpis">Ver KPIs por setor</a></h2><div class="kpis"><div class="card kpi ok"><div class="lbl">' + bola('ok') + 'KPIs no alvo</div><div class="val num">' + n('ok') + '</div><div class="sub">de ' + e.kpis.length + '</div></div><div class="card kpi"><div class="lbl">' + bola('warn') + 'KPIs em atenção</div><div class="val num">' + n('warn') + '</div></div><div class="card kpi alerta"><div class="lbl">' + bola('bad') + 'KPIs fora da meta</div><div class="val num">' + n('bad') + '</div></div><div class="card kpi"><div class="lbl">' + ic('projetos') + 'Projetos alinhados</div><div class="val num">' + (a.projs.length - a.projSemKpi.length) + '/' + a.projs.length + '</div><div class="sub">' + (a.acs.length - a.acSem.length) + '/' + a.acs.length + ' ações ligadas a KPI</div></div></div>' +
-      '<h2 class="sec-title">' + ic('hierarquia') + 'Eixos estratégicos</h2>' + '<div class="estr-leg"><span class="estr-leg-t">Barra colorida = farol dos KPIs do eixo:</span>' + [['ok', 'no alvo (meta atingida)'], ['warn', 'atenção (até 10% da meta)'], ['bad', 'fora da meta'], ['none', 'sem medição']].map(function (x) { return '<span><i style="background:' + COR_FAROL[x[0]] + '"></i>' + x[1] + '</span>'; }).join('') + '<span class="estr-leg-t" style="margin-left:8px">Barra dourada = % concluído do projeto</span></div>' + '<div class="estr-eixos">' + e.eixos.map(function (ex) {
+        '<div class="estr-indice" title="Média de: objetivos com KPI, KPIs com projeto, projetos com KPI e ações ligadas a KPI"><svg viewBox="0 0 120 120" width="120" height="120"><circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" stroke-width="11"/><circle cx="60" cy="60" r="50" fill="none" stroke="var(--ouro)" stroke-width="11" stroke-linecap="round" stroke-dasharray="' + (a.indice * 3.1416).toFixed(1) + ' 400" transform="rotate(-90 60 60)"/><text x="60" y="66" text-anchor="middle" class="estr-indice-n">' + a.indice + '%</text></svg><b>Índice de alinhamento</b><small class="muted">estratégia ↔ execução</small><button class="btn ai-btn sm" data-ia-alinhamento style="margin-top:8px" title="A IA analisa o alinhamento com os números do VISION e sugere o que fazer">' + ic('ia', 'ic-sm') + 'Análise de alinhamento (IA)</button><div class="row" style="gap:6px;margin-top:8px;justify-content:center">' + X.botoesSaida() + '</div></div></div>' + '<div class="estr-hero-acoes">' + (V.modoDemo ? '<button class="btn ' + (ES.simulando() ? 'warn' : 'gold') + '" data-sim-alterna title="Demonstração: liga ou desliga medições e andamento fictícios">' + ic('raio') + (ES.simulando() ? 'Desligar simulação' : 'Simular funcionamento (demo)') + '</button>' : '') + (ES.podeEditar() ? '<button class="btn gold" data-imp-plano>' + ic('upload') + 'Importar plano estratégico</button>' : '') + '<button class="btn ai-btn" data-analise-plano>' + ic('ia') + 'Análise do plano estratégico (IA)</button><button class="btn ai-btn" data-projetos-plano>' + ic('projetos') + 'Sugerir projetos a partir do plano</button></div>' + analiseHtml(e) +
+      '<h2 class="sec-title">' + ic('grafico') + 'Indicadores (KPIs) do planejamento<span class="spacer"></span><a class="btn sm" href="#/estrategia?aba=kpis">Ver KPIs por setor</a></h2><div class="kpis"><div class="card kpi ok"><div class="lbl">' + bola('ok') + 'KPIs no alvo</div><div class="val num">' + n('ok') + '</div><div class="sub">de ' + e.kpis.length + '</div></div><div class="card kpi"><div class="lbl">' + bola('warn') + 'KPIs em atenção</div><div class="val num">' + n('warn') + '</div></div><div class="card kpi alerta"><div class="lbl">' + bola('bad') + 'KPIs fora da meta</div><div class="val num">' + n('bad') + '</div></div><div class="card kpi"><div class="lbl">' + bola('none') + 'KPIs sem medição</div><div class="val num">' + n('none') + '</div><div class="sub">' + (n('none') ? 'lance os valores medidos para acender o farol' : 'todos medidos') + '</div></div><div class="card kpi"><div class="lbl">' + ic('projetos') + 'Projetos alinhados</div><div class="val num">' + (a.projs.length - a.projSemKpi.length) + '/' + a.projs.length + '</div><div class="sub">' + (a.acs.length - a.acSem.length) + '/' + a.acs.length + ' ações ligadas a KPI</div></div></div>' +
+      '<h2 class="sec-title">' + ic('hierarquia') + 'Mapa Estratégico</h2>' + '<div class="estr-leg"><span class="estr-leg-t">Barra colorida = farol dos KPIs do eixo:</span>' + [['ok', 'no alvo (meta atingida)'], ['warn', 'atenção (até 10% da meta)'], ['bad', 'fora da meta'], ['none', 'sem medição']].map(function (x) { return '<span><i style="background:' + COR_FAROL[x[0]] + '"></i>' + x[1] + '</span>'; }).join('') + '<span class="estr-leg-t" style="margin-left:8px">Barra dourada = % concluído do projeto</span></div>' + '<div class="estr-eixos">' + e.eixos.map(function (ex) {
         var obs = e.objetivos.filter(function (o) { return o.eixoId === ex.id; }), ks = e.kpis.filter(function (k) { return obs.some(function (o) { return o.id === k.objetivoId; }); }), ps = V.projetosVisiveis().filter(function (p) { return ES.kpisDoProjeto(p).some(function (k) { return ks.indexOf(k) >= 0; }); });
         var ff = ks.map(ES.farol), barra = ['ok', 'warn', 'bad', 'none'].map(function (cl) { var q = ff.filter(function (f) { return f.cls === cl; }).length; return q ? '<i style="flex:' + q + ';background:' + COR_FAROL[cl] + '" title="' + q + ' KPI(s) ' + ({ ok: 'no alvo', warn: 'em atenção', bad: 'fora da meta', none: 'sem medição' })[cl] + '"></i>' : ''; }).join('');
-        return '<div class="card estr-eixo" data-eixo="' + ex.id + '" tabindex="0" role="button" title="Ver os KPIs deste eixo" style="--cor:' + esc(ex.cor) + '"><div class="row estr-eixo-top"><span class="estr-eixo-n">Eixo ' + ES.numEixo(ex) + '</span><span class="spacer"></span>' + (V.W5H2 ? V.W5H2.icone('eixo', ex.id) : '') + '</div><h3>' + esc(ex.nome) + '</h3>' + (ex.descricao ? '<p class="muted">' + esc(ex.descricao) + '</p>' : '') + '<div class="estr-nums"><span><b>' + obs.length + '</b> objetivos</span><span><b>' + ks.length + '</b> KPIs</span><span><b>' + ps.length + '</b> projetos</span></div><div class="estr-farolbar">' + barra + '</div>' +
-          (ps.length ? '<ul class="estr-projs">' + ps.map(function (p) { var pr = V.progressoProjeto(p.id); return '<li><span class="row" style="gap:6px"><a href="#/projetos/' + p.id + '">' + esc(p.nome) + '</a><span class="spacer"></span><small class="num muted">' + pr + '% concluído</small></span>' + V.barra(pr) + '</li>'; }).join('') + '</ul>' : '<small class="muted">Nenhum projeto ligado a este eixo.</small>') + '<span class="estr-eixo-ver">' + ic('grafico', 'ic-sm') + 'Ver os ' + ks.length + ' KPIs do eixo ›</span></div>';
+        return '<div class="card estr-eixo" data-eixo="' + ex.id + '" tabindex="0" role="button" title="Ver os KPIs deste eixo" style="--cor:' + esc(ex.cor) + '"><div class="row estr-eixo-top"><span class="estr-eixo-n">Eixo ' + ES.numEixo(ex) + '</span><span class="spacer"></span>' + (V.W5H2 ? V.W5H2.icone('eixo', ex.id, true) : '') + '</div><h3>' + esc(ex.nome) + '</h3>' + (ex.descricao ? '<p class="muted">' + esc(ex.descricao) + '</p>' : '') + (V.W5H2 && V.W5H2.resumo ? V.W5H2.resumo('eixo', ex.id) : '') + '<div class="estr-nums"><span><b>' + obs.length + '</b> objetivos</span><span><b>' + ks.length + '</b> KPIs</span><span><b>' + ps.length + '</b> projetos</span></div><div class="estr-farolbar">' + barra + '</div>' +
+          (ps.length ? '<details class="estr-projs-d"><summary>' + ic('projetos', 'ic-sm') + 'Projetos do eixo (' + ps.length + ')</summary><ul class="estr-projs">' + ps.map(function (p) { var pr = V.progressoProjeto(p.id); return '<li><span class="row" style="gap:6px"><a href="#/projetos/' + p.id + '">' + esc(p.nome) + '</a><span class="spacer"></span><small class="num muted">' + pr + '% concluído</small></span>' + V.barra(pr) + '</li>'; }).join('') + '</ul></details>' : '<small class="muted">Nenhum projeto ligado a este eixo.</small>') + '<span class="estr-eixo-ver">' + ic('grafico', 'ic-sm') + 'Ver os ' + ks.length + ' KPIs do eixo ›</span></div>';
       }).join('') + '</div>' +
       '<h2 class="sec-title">' + ic('alerta') + 'Pendências de alinhamento' + (ES.podeEditar() && (a.projSemKpi.length || a.acSem.length) ? '<span class="spacer"></span><button class="btn ai-btn sm" data-alinhar>' + ic('ia', 'ic-sm') + 'Alinhar com IA</button>' : '') + '</h2>' +
       '<div class="grid g2">' + pend('Objetivos sem KPI', a.objSemKpi.map(function (o) { return '<a href="#" data-fx-obj="' + o.id + '">' + esc(o.nome) + '</a>'; })) + pend('KPIs sem projeto (sem plano de ação)', a.kpiSemProj.map(function (k) { return '<a href="#" data-fx-kpi="' + k.id + '">' + esc(k.nome) + '</a>'; })) +
         pend('Projetos sem KPI', a.projSemKpi.map(function (p) { return '<a href="#/projetos/' + p.id + '">' + esc(p.nome) + '</a>'; })) + pend('Ações sem KPI', a.acSem.slice(0, 15).map(function (t) { return '<a href="#" data-tarefa="' + t.id + '">' + esc(t.titulo) + '</a>'; }).concat(a.acSem.length > 15 ? ['+ ' + (a.acSem.length - 15) + ' outras'] : [])) + '</div>';
     var al = c.querySelector('[data-alinhar]'); if (al) al.onclick = ES.alinharComIA;
-    V.$$('[data-eixo]', c).forEach(function (card) { var abre = function (ev) { if (ev.target.closest('a')) return; ES.detalheEixo(card.dataset.eixo); }; card.onclick = abre; card.onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abre(ev); } }; });
+    V.$$('[data-eixo]', c).forEach(function (card) { var abre = function (ev) { if (ev.target.closest('a, summary, details')) return; ES.detalheEixo(card.dataset.eixo); }; card.onclick = abre; card.onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abre(ev); } }; });
     var ip = c.querySelector('[data-imp-plano]'); if (ip) ip.onclick = ES.escolherImportacao;
     c.querySelector('[data-analise-plano]').onclick = ES.analisarPlano;
+    c.querySelector('[data-ia-alinhamento]').onclick = ES.analisarAlinhamento;
     c.querySelector('[data-projetos-plano]').onclick = ES.sugerirProjetos;
     X.saida(c.querySelector('.estr-hero'), function () { return { titulo: e.titulo, subtitulo: 'Planejamento estratégico · ' + (V.S.org.nome || ''), html: relatorioHtml() }; });
   }
@@ -674,14 +818,26 @@
       '<h2>Desdobramento em projetos</h2>' + t(['Projeto', 'Eixos', 'KPIs', 'Progresso'], V.projetosVisiveis().map(function (p) { var ks = ES.kpisDoProjeto(p); return [p.nome, uniq(ks.map(function (k) { return (ES.eixoDoKpi(k) || {}).nome; })).join('; ') || '—', ks.map(function (k) { return k.nome; }).join('; ') || 'SEM ALINHAMENTO', V.progressoProjeto(p.id) + '%']; }));
   }
 
+  /* legenda ao passar o mouse no mapa BSC */
+  var DICA_PERSP = { fin: 'Perspectiva financeira: resultado econômico que a estratégia precisa entregar (receita, custos, controladoria).', pac: 'Perspectiva de clientes e mercado: como pacientes, sociedade e fontes pagadoras percebem a instituição.', pro: 'Perspectiva de processos internos: o que precisa funcionar bem por dentro para entregar valor ao cliente e o resultado financeiro.', apr: 'Perspectiva de aprendizado e crescimento: pessoas, tecnologia e cultura que sustentam todos os processos.' };
+  var NOME_FAROL = { ok: 'no alvo (meta atingida)', warn: 'atenção (até 10% da meta)', bad: 'fora da meta', none: 'sem medição' };
+  function dicaObj(o) {
+    var e = E(), ex = ES.eixo(o.eixoId), f = ES.objFarol(o), ks = e.kpis.filter(function (k) { return k.objetivoId === o.id; });
+    var ps = V.projetosVisiveis().filter(function (p) { return (p.objetivoIds || []).indexOf(o.id) >= 0 || ES.kpisDoProjeto(p).some(function (k) { return k.objetivoId === o.id; }); });
+    var para = (o.contribuiPara || []).map(function (id) { return (ES.objetivo(id) || {}).nome; }).filter(Boolean);
+    return [o.nome, 'Perspectiva: ' + persp(o.perspectiva).nome, ex ? 'Mapa Estratégico: Eixo ' + ES.numEixo(ex) + ' — ' + ex.nome : 'Sem eixo', 'Farol: ' + (NOME_FAROL[f.cls] || f.nome),
+      'KPIs (' + ks.length + '): ' + (ks.length ? ks.slice(0, 6).map(function (k) { return k.nome; }).join(' · ') + (ks.length > 6 ? ' · +' + (ks.length - 6) : '') : 'nenhum'),
+      'Projetos: ' + ps.length + (para.length ? '\nContribui para: ' + para.join(' · ') : ''), 'Clique para ver os KPIs e a causa → efeito.'].join('\n');
+  }
   function mapa(c) {
     var e = E();
-    c.innerHTML = '<div class="estr-legenda">' + e.eixos.map(function (x) { return '<span><i style="background:' + esc(x.cor) + '"></i>' + esc(ES.nomeEixo(x)) + '</span>'; }).join('') + '<span class="muted" style="margin-left:auto">Bolinha: farol dos KPIs · clique para ver KPIs e causa → efeito</span></div>' +
+    c.innerHTML = '<div class="estr-legenda">' + e.eixos.map(function (x) { return '<span data-dica="' + esc('Eixo ' + ES.numEixo(x) + ' — ' + x.nome + (x.descricao ? '\n' + x.descricao : '')) + '"><i style="background:' + esc(x.cor) + '"></i>' + esc(ES.nomeEixo(x)) + (V.W5H2 ? ' ' + V.W5H2.icone('eixo', x.id) : '') + '</span>'; }).join('') + '<span class="muted" style="margin-left:auto">Passe o mouse para ver a legenda · clique para ver KPIs e causa → efeito</span></div>' +
+      '<div class="estr-legenda estr-farois">' + ['ok', 'warn', 'bad', 'none'].map(function (k) { return '<span>' + bola(k, NOME_FAROL[k]) + NOME_FAROL[k] + '</span>'; }).join('') + '<span class="muted">· cor da borda = eixo do Mapa Estratégico · → = contribui para</span></div>' +
       '<div class="estr-mapa">' + ES.PERSP.map(function (p) {
         var obs = e.objetivos.filter(function (o) { return o.perspectiva === p.id; }).sort(function (a, b) { return e.eixos.indexOf(ES.eixo(a.eixoId)) - e.eixos.indexOf(ES.eixo(b.eixoId)); });
-        return '<div class="estr-persp" style="--pc:' + p.cor + '"><div class="estr-persp-n">' + ic(p.ic, 'ic-sm') + '<span>' + esc(p.nome) + '</span></div><div class="estr-objs">' + (obs.length ? obs.map(function (o) {
+        return '<div class="estr-persp" style="--pc:' + p.cor + '"><div class="estr-persp-n" data-dica="' + esc(DICA_PERSP[p.id] || p.nome) + '">' + ic(p.ic, 'ic-sm') + '<span>' + esc(p.nome) + '</span></div><div class="estr-objs">' + (obs.length ? obs.map(function (o) {
           var ex = ES.eixo(o.eixoId), f = ES.objFarol(o), nk = e.kpis.filter(function (k) { return k.objetivoId === o.id; }).length, para = (o.contribuiPara || []).map(function (id) { return (ES.objetivo(id) || {}).nome; }).filter(Boolean);
-          return '<button class="estr-obj" data-fx-obj="' + o.id + '" style="--cor:' + esc(ex ? ex.cor : '#8A99A6') + '">' + bola(f.cls, f.nome) + '<b>' + esc(o.nome) + '</b><small>' + nk + ' KPI' + (nk === 1 ? '' : 's') + (ex ? ' · ' + esc(ex.nome) : '') + '</small>' + (para.length ? '<small class="estr-para">→ ' + esc(para.join(' · ')) + '</small>' : '') + '</button>';
+          return '<button class="estr-obj" data-fx-obj="' + o.id + '" data-dica="' + esc(dicaObj(o)) + '" style="--cor:' + esc(ex ? ex.cor : '#8A99A6') + '">' + bola(f.cls, f.nome) + '<b>' + esc(o.nome) + '</b><small>' + nk + ' KPI' + (nk === 1 ? '' : 's') + (ex ? ' · ' + esc(ex.nome) : '') + '</small>' + (para.length ? '<small class="estr-para">→ ' + esc(para.join(' · ')) + '</small>' : '') + '</button>';
         }).join('') : '<span class="muted" style="padding:10px">Sem objetivos nesta perspectiva.</span>') + '</div></div>';
       }).join('') + '</div>';
   }
@@ -744,7 +900,7 @@
     };
     c.innerHTML = (ed ? '' : '<div class="notice">' + ic('olho') + '<div>Somente o Diretor altera a estrutura. O responsável por um KPI lança as medições dele na aba KPIs por setor.</div></div>') +
       '<div class="card estr-bloco"><h3>Identidade<span class="spacer"></span>' + (ed ? '<button class="btn sm" data-ident>' + ic('editar', 'ic-sm') + 'Editar</button>' : '') + '</h3><p style="margin:0"><b>' + esc(e.titulo) + '</b>' + (e.periodo.inicio ? ' · ' + V.data(e.periodo.inicio) + ' a ' + V.data(e.periodo.fim) : '') + '</p></div>' +
-      '<div class="grid g2">' + bloco('eixo', '1. Eixos estratégicos', e.eixos, function (x) { return ['<i class="pt" style="background:' + esc(x.cor) + '"></i><b>' + esc(ES.nomeEixo(x)) + '</b>', '<small class="muted">' + e.objetivos.filter(function (o) { return o.eixoId === x.id; }).length + ' objetivo(s)</small>']; }) +
+      '<div class="grid g2">' + bloco('eixo', '1. Mapa Estratégico', e.eixos, function (x) { return ['<i class="pt" style="background:' + esc(x.cor) + '"></i><b>' + esc(ES.nomeEixo(x)) + '</b>', '<small class="muted">' + e.objetivos.filter(function (o) { return o.eixoId === x.id; }).length + ' objetivo(s)</small>']; }) +
       bloco('setor', '3. Setores', e.setores, function (x) { return ['<b>' + esc(x.nome) + '</b>', '<small class="muted">' + esc(x.responsavelId ? V.nome(x.responsavelId) : 'sem responsável') + '</small>', '<small class="muted">' + e.kpis.filter(function (k) { return k.setorId === x.id; }).length + ' KPI(s)</small>']; }) + '</div>' +
       bloco('objetivo', '2. Objetivos estratégicos (BSC)', e.objetivos.slice().sort(function (a, b) { return ES.PERSP.indexOf(persp(a.perspectiva)) - ES.PERSP.indexOf(persp(b.perspectiva)); }), function (x) { return ['<span class="badge" style="background:' + persp(x.perspectiva).cor + ';color:#fff">' + esc(persp(x.perspectiva).curto) + '</span>', '<b>' + esc(x.nome) + '</b>', '<small class="muted">' + esc((ES.eixo(x.eixoId) || {}).nome || 'sem eixo') + '</small>']; }) +
       bloco('kpi', '4. KPIs', e.kpis, function (x) { return ['<b>' + esc(x.nome) + '</b>', '<small>' + esc((ES.objetivo(x.objetivoId) || {}).nome || '—') + '</small>', '<small class="muted">' + esc((ES.setor(x.setorId) || {}).nome || '—') + '</small>', '<small class="num">meta ' + fmt(num(x.meta), x.unidade) + '</small>']; }) +

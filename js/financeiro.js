@@ -16,7 +16,8 @@
   FIN.reais = function (v, curto) { if (v == null || !isFinite(v)) return '—'; var a = Math.abs(v), s = v < 0 ? '−' : ''; if (curto && a >= 1e6) return s + 'R$ ' + (a / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mi'; if (curto && a >= 1e3) return s + 'R$ ' + (a / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 0 }) + ' mil'; return s + 'R$ ' + a.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }); };
   var pct = function (v, d) { return v == null || !isFinite(v) ? '—' : v.toLocaleString('pt-BR', { maximumFractionDigits: d == null ? 1 : d }) + '%'; };
   FIN.dados = function () { return V.S.config.financeiro || null; };
-  FIN.pode = function () { return V.ehGestor(); };
+  FIN.pode = function () { return V.veTudo(); }; // Direção e TI veem
+  FIN.editar = function () { return V.ehGestor(); }; // só a Direção altera
   var D = function () { return FIN.dados() || { ano: new Date().getFullYear(), centros: [], linhas: [] }; };
   var mesesAno = function (ano) { return MESES.map(function (_, i) { return ano + '-' + String(i + 1).padStart(2, '0'); }); };
   FIN.ultimoMes = function () { var ms = D().linhas.filter(function (l) { return l.realizado != null; }).map(function (l) { return l.mes; }).sort(); return ms[ms.length - 1] || mesesAno(D().ano)[new Date().getMonth()]; };
@@ -255,6 +256,7 @@
     var c = main.querySelector('[data-fin]');
     main.querySelector('[data-imp]').onclick = function () { abrirExcel(function (wb, f) { var r = FIN.lerLancamentos(wb); if (r && r.linhas.length) aplicarLancamentos(r, f.name); else { V.toast('Não achei a aba de lançamentos: abrindo em Planilhas.'); planilhaAberta = { wb: wb, nome: f.name, file: f }; location.hash = '#/financeiro?aba=planilhas'; } }); };
     main.querySelector('[data-modelo]').onclick = function () { FIN.excel(true); };
+    if (!FIN.editar()) main.querySelector('[data-imp]').hidden = true; // TI: só leitura
     if (main.querySelector('[data-xl]')) main.querySelector('[data-xl]').onclick = function () { V.toast('Montando o Excel…'); FIN.excel(); };
     main.querySelector('[data-ia]').onclick = function () { V.assistenteCom('Analise o Painel Financeiro (dados em planejamento/financeiro do contexto): resultado, margem, glosas, maiores desvios do orçado e o que fazer. Use só os números do VISION.', [], 'analise-variacao'); };
     if (!d && aba !== 'planilhas') { c.innerHTML = vazio(); ligarVazio(c); return; }

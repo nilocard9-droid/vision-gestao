@@ -6,7 +6,7 @@
   var SESSAO = 'vision-sessao';
 
   function logoInst(cls) { return V.S.org.logo ? '<img class="' + (cls || '') + '" src="' + esc(V.S.org.logo) + '" alt="' + esc(V.S.org.nome) + '">' : '<img class="logo-light ' + (cls || '') + '" src="img/logo-uhsf.png" alt="' + esc(V.S.org.nome || 'Instituição') + '"><img class="logo-dark ' + (cls || '') + '" src="img/logo-uhsf-dark.png" alt="">'; }
-  function seloVision() { return '<div class="selo selo-hsf"><img class="logo-light" src="img/logo-hsf.png" alt="Hospital São Francisco"><img class="logo-dark" src="img/logo-hsf-dark.png" alt="Hospital São Francisco"><span class="reflexo" style="--logo:url(img/logo-hsf.png)"></span></div><p class="marca-sub"><b>VISION</b> — Gestão Empresarial</p><div class="ornamento" aria-hidden="true"><i></i><b></b><i></i></div>'; }
+  function seloVision() { return '<div class="selo selo-hsf"><img class="logo-light" src="img/logo-hsf.png" alt="Hospital São Francisco"><img class="logo-dark" src="img/logo-hsf-dark.png" alt="Hospital São Francisco"><span class="reflexo" style="--logo:url(img/logo-hsf.png)"></span></div><p class="marca-sub"><b>VISION</b> — Gestão Estratégica</p><div class="ornamento" aria-hidden="true"><i></i><b></b><i></i></div>'; }
   function brilho() { setTimeout(function () { var s = V.$('.selo'); if (s) s.classList.add('brilha'); }, 900); }
   function botaoTema() { return '<button class="icon-btn tema" data-tema aria-label="Alternar tema claro/escuro" title="Alternar tema"><span class="lua">' + ic('lua') + '</span><span class="sol">' + ic('sol') + '</span></button>'; }
   function alternarTema() {
@@ -17,7 +17,7 @@
   /* ================= primeiro acesso ================= */
   function telaPrimeiroAcesso() {
     app.innerHTML = '<div class="login intro"><div class="inst-corner">' + botaoTema() + '</div><div class="login-card" style="width:min(100%,520px)">' + seloVision() +
-      '<p class="login-sub">Gestão estratégica com inteligência artificial</p>' +
+      '' +
       '<form class="card login-form" data-f><h2 style="margin:0">Configuração inicial</h2><p class="muted" style="margin:0">Cadastre a instituição e o responsável de TI (administrador do sistema). Depois, em Equipe, cadastre os Diretores, coordenadores e colaboradores.</p>' +
       '<label class="field"><span>Instituição / empresa gerida</span><input class="input" name="org" value="Hospital São Francisco" required></label>' +
       '<div class="grid g2"><label class="field"><span>Seu nome</span><input class="input" name="nome" required></label><label class="field"><span>Cargo</span><input class="input" name="cargo" placeholder="Diretor(a) / Gestor(a)"></label></div>' +
@@ -45,7 +45,7 @@
     try { sel = localStorage.getItem('vision-ultimo'); } catch (e) { /* ok */ }
     if (!us.some(function (u) { return u.id === sel; })) sel = null;
     app.innerHTML = '<div class="login intro"><div class="inst-corner"><div class="inst">' + logoInst() + '<span><small>Instituição</small>' + esc(V.S.org.nome) + '</span></div>' + botaoTema() + '</div>' +
-      '<div class="login-card">' + seloVision() + '<p class="login-sub">Gestão estratégica com inteligência artificial</p>' +
+      '<div class="login-card">' + seloVision() + '' +
       '<form class="card login-form" data-f>' + '' + '<div class="field"><span>Quem está acessando?</span><label class="search-box" style="max-width:none"><span class="sr">Buscar usuário</span>' + ic('busca') + '<input class="input" data-busca placeholder="Buscar pelo nome"></label></div>' +
       '<div class="user-pick" data-lista></div><label class="field"' + (V.PUBLICO && V.modoDemo ? ' hidden' : '') + '><span>Senha</span><input class="input" type="password" name="senha" autocomplete="current-password"></label>' +
       '<button class="btn primary block" type="submit">' + ic('seta') + 'Entrar</button>' +
@@ -75,7 +75,7 @@
     V.eu = u; u.ultimoAcesso = new Date().toISOString();
     try { sessionStorage.setItem(SESSAO, u.id); localStorage.setItem('vision-ultimo', u.id); } catch (e) { /* ok */ }
     V.registrar('Entrou no sistema'); montarCasca();
-    if (!location.hash || location.hash === '#/' || location.hash === '#') location.hash = '#/painel'; else V.rota();
+    if (!location.hash || location.hash === '#/' || location.hash === '#') location.hash = V.ehGestor(u) ? '#/estrategia' : '#/painel'; else V.rota(); // Direção (100%) começa no Planejamento Estratégico
     V.LGPD.exigirCiencia(lembretes);
     setTimeout(function () { V.AUTO.verificar(); }, 4000);
   }
@@ -107,8 +107,8 @@
   ];
   function navHtml() {
     var n = V.tarefasVisiveis().filter(function (t) { return V.pendente(t) && (V.eu.papel !== 'colaborador' || t.responsavelId === V.eu.id); }).length;
-    return '<a class="rail-brand" href="#/painel" aria-label="VISION — Gestão Empresarial — página inicial" title="Página inicial"><img class="logo-light" src="img/logo-hsf.png" alt="Hospital São Francisco"><img class="logo-dark" src="img/logo-hsf-dark.png" alt=""></a><p class="rail-title"><b>VISION</b> — Gestão Empresarial</p>' +
-      '<nav class="rail-nav" aria-label="Menu principal"><h2>Gestão</h2>' + MENU.filter(function (m) { return (!m.aprov || V.eu.papel !== 'colaborador') && (!m.dir || V.ehGestor()); }).map(function (m) { var na = m.aprov ? V.APROV.contagem() : 0; return (m.id === 'ia' ? '<h2>Inteligência</h2>' : '') + '<a href="#/' + m.id + '" data-nav="' + m.id + '" class="' + (m.cls || '') + '">' + ic(m.ic) + '<span>' + m.nome + '</span>' + (m.badge && n ? '<span class="badge b-count">' + n + '</span>' : '') + (na ? '<span class="badge b-count" style="background:var(--warn)">' + na + '</span>' : '') + '</a>'; }).join('') +
+    return '<a class="rail-brand" href="#/painel" aria-label="VISION — Gestão Estratégica — página inicial" title="Página inicial"><img class="logo-light" src="img/logo-hsf.png" alt="Hospital São Francisco"><img class="logo-dark" src="img/logo-hsf-dark.png" alt=""></a><p class="rail-title"><b>VISION</b> — Gestão Estratégica</p>' +
+      '<nav class="rail-nav" aria-label="Menu principal"><h2>Gestão</h2>' + MENU.filter(function (m) { return (!m.aprov || V.eu.papel !== 'colaborador') && (!m.dir || (m.id === 'financeiro' ? V.veTudo() : V.ehGestor())); }).map(function (m) { var na = m.aprov ? V.APROV.contagem() : 0; return (m.id === 'ia' ? '<h2>Inteligência</h2>' : '') + '<a href="#/' + m.id + '" data-nav="' + m.id + '" class="' + (m.cls || '') + '">' + ic(m.ic) + '<span>' + m.nome + '</span>' + (m.badge && n ? '<span class="badge b-count">' + n + '</span>' : '') + (na ? '<span class="badge b-count" style="background:var(--warn)">' + na + '</span>' : '') + '</a>'; }).join('') +
       '<h2>Sistema</h2><a href="#/config" data-nav="config">' + ic('config') + '<span>Configurações</span></a></nav>' +
       '<div class="rail-user">' + V.avatar(V.eu.id) + '<div class="who"><b>' + esc(V.eu.nome) + '</b><small>' + esc(V.nomeNivel(V.eu)) + '</small></div><button class="icon-btn" data-sair aria-label="Sair" title="Sair">' + ic('sair') + '</button></div>';
   }
@@ -165,6 +165,7 @@
     var d = voltando; voltando = null; if (!d) return;
     requestAnimationFrame(function () { requestAnimationFrame(function () { window.scrollTo(0, d.y || 0); if (d.f && V.tarefa(d.f.id) && V.tarefasVisiveis(true).indexOf(V.tarefa(d.f.id)) >= 0) T.abrirTarefa(d.f.id, d.f.aba); }); });
   }
+  V.pilhaTelas = [];
   V.rota = function () {
     if (!V.eu) return;
     var h = location.hash.replace(/^#\/?/, ''), partes = h.split('?'), cam = partes[0].split('/'), params = {};
@@ -180,12 +181,15 @@
     if (tela === 'projetos' && id) { var p = V.projeto(id); if (p) { titulo = p.nome; sub = 'Projeto · chefe ' + V.nome(p.chefeId); } }
     if (tela === 'reunioes' && id) { var r = V.S.reunioes.find(function (x) { return x.id === id; }); if (r) { titulo = r.titulo; sub = 'Sala da reunião'; } }
     var ret = destinoRetorno(), retNome = ret ? nomeTela(ret.h) + (ret.f && V.tarefa(ret.f.id) ? ' › ' + V.tarefa(ret.f.id).titulo : '') : '';
-    main.innerHTML = '<header class="topbar">' + (ret ? '<button class="seta-volta voltar-ia" data-voltar-ia title="Voltar para ' + esc(retNome) + '" aria-label="Voltar para ' + esc(retNome) + '">' + ic('retorno') + '</button>' : '') + '<a class="mono" href="#/painel" aria-label="VISION — página inicial" title="Página inicial"><img class="logo-light" src="img/emblema-vision.png" alt=""><img class="logo-dark" src="img/emblema-vision-dark.png" alt=""></a><h1>' + esc(titulo) + '<small>' + esc(sub) + '</small></h1>' +
+    var antes = !ret && V.pilhaTelas.length ? V.pilhaTelas[V.pilhaTelas.length - 1] : '', antesNome = antes ? nomeTela(antes) : '';
+    main.innerHTML = '<header class="topbar">' + (ret ? '<button class="seta-volta voltar-ia" data-voltar-ia title="Voltar para ' + esc(retNome) + '" aria-label="Voltar para ' + esc(retNome) + '">' + ic('retorno') + '</button>' : antes ? '<button class="seta-volta" data-voltar-tela title="Voltar para ' + esc(antesNome) + '" aria-label="Voltar para ' + esc(antesNome) + '">' + ic('retorno') + '</button>' : '') + '<a class="mono" href="#/painel" aria-label="VISION — página inicial" title="Página inicial"><img class="logo-light" src="img/emblema-vision.png" alt=""><img class="logo-dark" src="img/emblema-vision-dark.png" alt=""></a><h1>' + esc(titulo) + '<small>' + esc(sub) + '</small></h1>' +
       '<div class="inst" title="Instituição gerida">' + logoInst() + '<span><small>Instituição</small>' + esc(V.S.org.nome) + '</span></div>' + '<button class="btn acao-ia-btn" data-acao-ia title="Abrir o VISION IA">' + ic('raio') + '<span>VISION IA</span></button>' +
       '<a class="icon-btn busca-topo-btn" href="#/busca" title="Buscar ações (Ctrl+K)" aria-label="Buscar ações">' + ic('busca') + '</a><a class="chip-ia-btn" href="#/ia" data-chip-link>' + IA.chip() + '</a>' + botaoTema() + '</header>';
     if (ret) main.querySelector('[data-voltar-ia]').onclick = voltarDaIA;
+    if (antes) main.querySelector('[data-voltar-tela]').onclick = function () { history.back(); };
     main.querySelector('[data-tema]').onclick = alternarTema;
     main.querySelector('[data-acao-ia]').onclick = function () { acaoIA(tela, id); };
+    if (V.ESTR && V.ESTR.avisoSimulacao) main.insertAdjacentHTML('beforeend', V.ESTR.avisoSimulacao());
     main.querySelector('[data-chip-link]').onclick = function (e) { if (IA.estado() !== 'on') { e.preventDefault(); location.hash = '#/config/ia'; } };
     document.title = titulo + ' — VISION';
     try {
@@ -198,6 +202,9 @@
   };
   window.addEventListener('hashchange', function (e) {
     var velho = (e.oldURL || '').indexOf('#') >= 0 ? e.oldURL.slice(e.oldURL.indexOf('#')) : '';
+    /* pilha de telas para a seta de voltar */
+    if (V.pilhaTelas.length && V.pilhaTelas[V.pilhaTelas.length - 1] === location.hash) V.pilhaTelas.pop();
+    else if (velho && velho !== '#/' && velho !== location.hash) { V.pilhaTelas.push(velho); if (V.pilhaTelas.length > 60) V.pilhaTelas.shift(); }
     if (voltando && location.hash === voltando.h) { V.rota(); window.scrollTo(0, 0); chegar(); return; }
     voltando = null; registrarPasso(velho, location.hash, window.scrollY); V.rota(); window.scrollTo(0, 0);
   });
@@ -214,7 +221,7 @@
     var l = e.target.closest('.rail-brand, .topbar .mono'); if (!l || !V.eu) return;
     e.preventDefault(); V.$$('#modal-root .sheet-root').forEach(function (r) { r.parentNode.removeChild(r); });
     var dr = V.$('[data-drawer]'); if (dr) dr.classList.remove('open');
-    if (location.hash === '#/painel') V.rota(); else location.hash = '#/painel'; window.scrollTo(0, 0);
+    var casa = V.ehGestor() ? '#/estrategia' : '#/painel'; if (location.hash === casa) V.rota(); else location.hash = casa; window.scrollTo(0, 0);
   });
   document.addEventListener('keydown', function (e) { if (e.key === '/' && V.eu && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { var s = V.$('.search-box input'); if (s) { e.preventDefault(); s.focus(); } } });
 
@@ -329,7 +336,7 @@
     } else if (aba === 'ti' && adm && V.TI) {
       V.TI.tela(c);
     } else if (aba === 'perfil') {
-      c.innerHTML = '<div class="card" style="max-width:640px"><h2>' + ic('usuario') + 'Meu perfil</h2><div class="grid"><div class="row">' + V.avatar(V.eu.id, 'lg') + '<div><b>' + esc(V.eu.nome) + '</b><br><span class="badge b-gold">' + esc(V.PAPEIS[V.eu.papel].nome) + '</span> <small class="muted">' + esc(V.PAPEIS[V.eu.papel].desc) + '</small></div></div>' +
+      c.innerHTML = '<div class="card" style="max-width:640px"><h2>' + ic('usuario') + 'Meu perfil</h2><div class="grid"><div class="row">' + V.avatar(V.eu.id, 'lg') + '<div><b>' + esc(V.eu.nome) + '</b><br><span class="badge b-gold">' + esc(V.nivelNome(V.eu)) + '</span> <small class="muted">' + esc(V.PAPEIS[V.eu.papel].desc) + '</small></div></div>' +
         '<div class="row" data-foto-perfil style="gap:16px;align-items:center"></div><div class="grid g2"><label class="field"><span>Nome</span><input class="input" name="nome" value="' + esc(V.eu.nome) + '"></label><label class="field"><span>Celular</span><input class="input" name="telefone" value="' + esc(V.eu.telefone || '') + '"></label><label class="field"><span>E-mail</span><input class="input" name="email" value="' + esc(V.eu.email || '') + '"></label><label class="field"><span>Cargo</span><input class="input" name="cargo" value="' + esc(V.eu.cargo || '') + '"></label><label class="field"><span>Chefe imediato</span><input class="input" disabled value="' + esc(V.nome(V.eu.chefeId)) + '"></label></div>' +
         '<h3 style="margin:8px 0 0;font-size:16px">Trocar senha</h3><div class="grid g2"><label class="field"><span>Senha atual</span><input class="input" type="password" name="atual" autocomplete="current-password"></label><label class="field"><span>Nova senha</span><input class="input" type="password" name="nova" autocomplete="new-password"></label></div>' +
         '<div class="row end"><button class="btn primary" data-s>' + ic('check') + 'Salvar</button></div></div></div>';
@@ -409,7 +416,7 @@
         X.excel('VISION-completo-' + V.iso(), [
           { nome: 'Ações', linhas: X.tarefasParaLinhas(V.S.tarefas) },
           { nome: 'Projetos', linhas: [['Projeto', 'Chefe', 'Coordenadores', 'Status', 'Início', 'Fim', 'Progresso (%)']].concat(V.S.projetos.map(function (p) { return [p.nome, V.nome(p.chefeId), (p.coordenadores || []).map(V.nome).join(', '), p.status, p.inicio, p.fim, V.progressoProjeto(p.id)]; })) },
-          { nome: 'Pessoas', linhas: [['Nome', 'E-mail', 'Cargo', 'Setor', 'Perfil', 'Chefe']].concat(V.S.usuarios.map(function (u) { return [u.nome, u.email, u.cargo, u.setor, V.PAPEIS[u.papel].nome, V.nome(u.chefeId)]; })) },
+          { nome: 'Pessoas', linhas: [['Nome', 'E-mail', 'Cargo', 'Setor', 'Perfil', 'Chefe']].concat(V.S.usuarios.map(function (u) { return [u.nome, u.email, u.cargo, u.setor, V.nivelNome(u), V.nome(u.chefeId)]; })) },
           { nome: 'Reuniões', linhas: [['Reunião', 'Data', 'Local', 'Participantes', 'Ações']].concat(V.S.reunioes.map(function (r) { return [r.titulo, r.data, r.local, (r.participantes || []).map(V.nome).join(', '), (r.acoes || []).length]; })) }]);
       };
       c.querySelector('[data-zerar]').onclick = function () {
@@ -561,7 +568,7 @@
   function sairDemo() { try { if (V.PUBLICO) sessionStorage.setItem('vision-fora-demo', '1'); sessionStorage.removeItem('vision-modo'); sessionStorage.removeItem(SESSAO); } catch (e) { /* ok */ } location.hash = ''; location.reload(); }
   V.sairDemo = sairDemo;
 
-  var DEMO_VERSAO = 14; // muda quando a demonstração muda: a base de demonstração é recriada
+  var DEMO_VERSAO = 20; // muda quando a demonstração muda: a base de demonstração é recriada
   var demoReal = null;
   /* (conteúdo interno removido) */
   function demoPadrao() {
@@ -642,7 +649,7 @@
     if (!V.S.usuarios.length) { telaPrimeiroAcesso(); return; }
     var id = null; try { id = sessionStorage.getItem(SESSAO); } catch (e) { /* ok */ }
     var u = id && V.usuario(id);
-    if (u && u.ativo !== false) { V.eu = u; montarCasca(); V.rota(); V.LGPD.exigirCiencia(); setTimeout(function () { V.AUTO.verificar(); }, 4000); } else telaLogin();
+    if (u && u.ativo !== false) { V.eu = u; montarCasca(); if ((!location.hash || location.hash === '#/' || location.hash === '#') && V.ehGestor(u)) history.replaceState(null, '', '#/estrategia'); V.rota(); V.LGPD.exigirCiencia(); setTimeout(function () { V.AUTO.verificar(); }, 4000); } else telaLogin();
   }).catch(function (e) {
     app.innerHTML = '<div class="boot"><p style="color:#b8322a">Não foi possível abrir o banco de dados local: ' + esc(e.message) + '</p><p>Abra o arquivo no Microsoft Edge ou Google Chrome (fora do modo anônimo).</p></div>';
   });

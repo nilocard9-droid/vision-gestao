@@ -281,7 +281,7 @@
 
   /* ---------- telas ---------- */
   I.janela = function () {
-    if (V.eu.papel === 'colaborador') { V.toast('Somente coordenadores, diretores e administradores criam projetos.'); return; }
+    if (!V.criaProjeto()) { V.toast('Somente gerentes e a Direção criam projetos.'); return; }
     V.janela({ titulo: 'Importar projeto', largo: true, semFoco: true,
       corpo: '<div data-passo><p class="page-intro" style="margin:0 0 12px">Traga o projeto pronto: <b>ações, responsáveis, prazos, equipe e documentos</b>. Você confere tudo antes de gravar.</p>' +
         '<label class="drop-imp" data-drop tabindex="0">' + ic('upload') + '<b>Solte aqui ou clique para escolher</b><span>Planilha (Excel, CSV), ZIP, Word, PDF, imagens. Pode misturar.</span><input type="file" multiple hidden data-arq></label>' +

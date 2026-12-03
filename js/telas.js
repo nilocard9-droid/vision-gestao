@@ -73,7 +73,7 @@
     }
     main.insertAdjacentHTML('beforeend',
       '<div class="row" style="margin-bottom:14px"><p class="page-intro" style="margin:0;flex:1">Olá, <b>' + esc(V.eu.nome.split(' ')[0]) + '</b>. ' + esc(visao) + ' — ' + V.data(V.iso()) + '.</p>' +
-      X.botoesSaida('') + '<button class="btn" data-xl>' + ic('planilha') + 'Excel</button>' + (V.eu.papel !== 'colaborador' ? '<button class="btn gold" data-novo-proj>' + ic('projetos') + 'Novo projeto</button>' + '<button class="btn" data-imp-proj>' + ic('subir') + 'Importar projeto</button>' : '') + '<button class="btn primary" data-nova>' + ic('mais') + 'Nova ação</button></div>' +
+      X.botoesSaida('') + '<button class="btn" data-xl>' + ic('planilha') + 'Excel</button>' + (V.criaProjeto() ? '<button class="btn gold" data-novo-proj>' + ic('projetos') + 'Novo projeto</button>' + '<button class="btn" data-imp-proj>' + ic('subir') + 'Importar projeto</button>' : '') + '<button class="btn primary" data-nova>' + ic('mais') + 'Nova ação</button></div>' +
       (V.APROV.contagem() ? '<a class="notice warn" href="#/aprovacoes" style="margin-bottom:14px;text-decoration:none;color:inherit">' + ic('escudo') + '<div><b>' + V.APROV.contagem() + ' pedido(s) ' + (V.ehGestor() ? 'aguardando o seu selo de aprovação' : 'seus aguardando aprovação de um gestor') + '.</b> Clique para ver.</div></a>' : '') +
       '<div class="kpis">' +
       '<a class="card kpi hero-kpi lift" href="#/tarefas" style="text-decoration:none" title="Ações ainda não concluídas nem canceladas"><div class="lbl">' + ic('tarefas') + 'Ações abertas</div><div class="val num">' + ab.length + '</div><div class="sub">não concluídas · ' + projs.length + ' projetos em curso</div></a>' +
@@ -98,7 +98,7 @@
 
   function cardProjeto(p) {
     var ts = V.S.tarefas.filter(function (t) { return t.projetoId === p.id; }), ab = abertas(ts), at = ab.filter(function (t) { return V.situacao(t).id === 'atrasada'; }).length, pr = progressoProjeto(p.id);
-    return '<a class="card proj lift" href="#/projetos/' + p.id + '" style="text-decoration:none;color:inherit"><div class="ph"><span class="cor" style="background:' + (p.cor || '#164C72') + '"></span><h3>' + esc(p.nome) + '</h3>' + V.APROV.selo(p) + (V.finalizado(p) ? '<span class="badge b-gold">' + ic('escudo', 'ic-sm') + 'Finalizado ' + (p.finalizadoEm ? V.data(p.finalizadoEm.slice(0, 10)) : '') + '</span>' : '') + (at && !V.finalizado(p) ? '<span class="badge b-bad">' + at + ' atrasada' + (at > 1 ? 's' : '') + '</span>' : '') + '</div>' + (V.ESTR && V.ESTR.seloEixos ? V.ESTR.seloEixos(p) : '') +
+    return '<a class="card proj lift" href="#/projetos/' + p.id + '" style="text-decoration:none;color:inherit"><div class="ph"><span class="cor" style="background:' + (p.cor || '#164C72') + '"></span><h3>' + esc(p.nome) + '</h3>' + V.APROV.selo(p) + (V.finalizado(p) ? '<span class="badge b-gold">' + ic('escudo', 'ic-sm') + 'Finalizado ' + (p.finalizadoEm ? V.data(p.finalizadoEm.slice(0, 10)) : '') + '</span>' : '') + (at && !V.finalizado(p) ? '<span class="badge b-bad">' + at + ' atrasada' + (at > 1 ? 's' : '') + '</span>' : '') + '</div>' + (V.ESTR && V.ESTR.seloEixos ? V.ESTR.seloEixos(p) : '') + (V.ESTR && V.ESTR.botaoKpis ? '<div class="proj-kpis">' + V.ESTR.botaoKpis(p) + '</div>' : '') +
       (p.descricao ? '<p>' + esc(p.descricao.slice(0, 120)) + (p.descricao.length > 120 ? '…' : '') + '</p>' : '') +
       '<div><div class="row" style="justify-content:space-between;font-size:12.5px;margin-bottom:4px"><span class="muted">' + ts.length + ' ações · ' + ab.length + ' abertas</span><b class="num">' + pr + '%</b></div>' + V.barra(pr, pr === 100) + '</div>' +
       '<div class="row" style="font-size:12.5px">' + V.avatar(p.chefeId, 'sm') + '<span><b>' + esc(V.nome(p.chefeId)) + '</b><br><span class="muted">Chefe do projeto</span></span><span class="spacer"></span><span class="avs">' + (p.coordenadores || []).slice(0, 4).map(function (c) { return V.avatar(c, 'sm'); }).join('') + '</span></div>' +
@@ -542,7 +542,7 @@
       if (!IA.pronta()) { abrir(base); return; }
       V.toast('Redigindo a cobrança com IA…');
       IA.json('Você redige e-mails corporativos de cobrança de prazo: cordiais, firmes, objetivos, em português do Brasil, sem exageros. Assine como o remetente.',
-        'Escreva um e-mail de cobrança para ' + V.nome(resps[0]) + ' (' + ((V.usuario(resps[0]) || {}).cargo || '') + ') sobre as ações abaixo. Mencione prazos e o que se espera (atualização no VISION, nova previsão, impedimentos). Remetente: ' + V.eu.nome + ', ' + (V.eu.cargo || V.PAPEIS[V.eu.papel].nome) + ', ' + V.S.org.nome + '. Assinatura: ' + (V.S.config.cobranca.assinatura || '') + '\nRetorne {"assunto","corpo"}.\nAções: ' + JSON.stringify(ts.map(function (t) { return { titulo: t.titulo, prazo: t.prazo, situacao: V.situacao(t).nome, progresso: t.progresso, ultima_atualizacao: (t.atualizacoes[0] || {}).texto, cobrancas_anteriores: (t.cobrancas || []).length }; })))
+        'Escreva um e-mail de cobrança para ' + V.nome(resps[0]) + ' (' + ((V.usuario(resps[0]) || {}).cargo || '') + ') sobre as ações abaixo. Mencione prazos e o que se espera (atualização no VISION, nova previsão, impedimentos). Remetente: ' + V.eu.nome + ', ' + (V.eu.cargo || V.nivelNome(V.eu)) + ', ' + V.S.org.nome + '. Assinatura: ' + (V.S.config.cobranca.assinatura || '') + '\nRetorne {"assunto","corpo"}.\nAções: ' + JSON.stringify(ts.map(function (t) { return { titulo: t.titulo, prazo: t.prazo, situacao: V.situacao(t).nome, progresso: t.progresso, ultima_atualizacao: (t.atualizacoes[0] || {}).texto, cobrancas_anteriores: (t.cobrancas || []).length }; })))
         .then(function (j) { abrir({ para: base.para, assunto: j.assunto || base.assunto, corpo: j.corpo || base.corpo }); })
         .catch(function (e) { V.toast('IA indisponível: usando modelo padrão.'); abrir(base); });
       return;
@@ -578,7 +578,7 @@
 
   /* ================= PROJETOS ================= */
   T.projetos = function (main, params) {
-    var podeCriar = V.eu.papel !== 'colaborador', g = V.ehGestor(), aba = g && params && params.aba === 'finalizados' ? 'finalizados' : 'ativos';
+    var podeCriar = V.criaProjeto(), g = V.ehGestor(), aba = g && params && params.aba === 'finalizados' ? 'finalizados' : 'ativos';
     var fin = g ? V.projetosVisiveis(true).filter(V.finalizado).sort(function (a, b) { return String(b.finalizadoEm).localeCompare(String(a.finalizadoEm)); }) : [];
     var ps = aba === 'finalizados' ? fin : V.projetosVisiveis();
     main.insertAdjacentHTML('beforeend', (g ? '<div class="seg" style="margin-bottom:12px"><a class="btn sm ' + (aba === 'ativos' ? 'primary' : 'ghost') + '" href="#/projetos">' + ic('projetos', 'ic-sm') + 'Em andamento</a><a class="btn sm ' + (aba === 'finalizados' ? 'primary' : 'ghost') + '" href="#/projetos?aba=finalizados">' + ic('escudo', 'ic-sm') + 'Projetos finalizados (' + fin.length + ')</a></div>' : '') +
@@ -642,7 +642,7 @@
       (fin ? '<div class="notice" style="margin-bottom:12px;border-color:var(--ouro)">' + ic('escudo') + '<div><b>Projeto finalizado</b> em ' + V.dataHora(p.finalizadoEm) + ' por ' + esc(V.nome(p.finalizadoPor)) + ' — arquivo com acesso exclusivo de diretores.' + (p.encerramento ? '<br><b>Encerramento:</b> ' + esc(p.encerramento) : '') +
         '<div class="row" style="margin-top:10px"><button class="btn gold" data-zip>' + ic('baixar') + 'Baixar pasta completa (.zip)</button><button class="btn" data-reabrir>' + ic('atualizar') + 'Reabrir projeto</button></div></div></div>' : '') +
       '<div class="row" style="margin-bottom:14px"><a class="btn sm" href="' + (fin ? '#/projetos?aba=finalizados' : '#/projetos') + '">' + ic('voltar', 'ic-sm') + (fin ? 'Projetos finalizados' : 'Projetos') + '</a><span class="badge" style="background:' + p.cor + ';color:#fff;text-transform:uppercase;letter-spacing:.06em">' + esc(p.status || 'ativo') + '</span>' + (V.ESTR && V.ESTR.seloEixos ? V.ESTR.seloEixos(p, 'topo') : '') + '<span class="spacer"></span>' +
-      V.W5H2.icone('projeto', p.id, true) + '<button class="btn ai-btn" data-rel>' + ic('ia') + 'Status report</button><button class="btn" data-xl>' + ic('planilha') + 'Excel</button>' +
+      (V.ESTR && V.ESTR.botaoKpis ? V.ESTR.botaoKpis(p, true) : '') + V.W5H2.icone('projeto', p.id, true) + '<button class="btn ai-btn" data-rel>' + ic('ia') + 'Status report</button><button class="btn" data-xl>' + ic('planilha') + 'Excel</button>' +
       '<button class="btn" data-brief-baixar>' + ic('pdf') + 'Briefing PDF</button><button class="btn" data-brief-enviar>' + ic('email') + 'Enviar briefing</button>' + (lider ? '<button class="btn" data-ed>' + ic('editar') + 'Editar</button><button class="btn primary" data-nova>' + ic('mais') + 'Nova ação</button>' : '') + (lider ? '<button class="btn" data-zip title="Baixar tudo em ZIP; serve também para importar em outro VISION">' + ic('baixar') + 'Exportar pasta</button>' : '') + (V.ARQUIVO.podeFinalizar(p) ? '<button class="btn gold" data-finalizar>' + ic('escudo') + 'Finalizar projeto</button>' : '') + '</div>' +
       (V.APROV.pendente(p) ? '<div class="notice warn" style="margin-bottom:12px">' + ic('escudo') + '<div><b>Aguardando a validação da Direção</b> (pedido de ' + esc(V.nome(p.criadorId)) + ').' + (V.ehGestor() ? ' <a href="#/aprovacoes">Validar ou recusar</a>.' : '') + '</div></div>' : '') +
       (p.descricao ? '<p class="page-intro">' + esc(p.descricao) + '</p>' : '') +
@@ -680,7 +680,7 @@
     function carga(uid) { var ts = abertas(V.S.tarefas.filter(function (t) { return t.responsavelId === uid; })); return { a: ts.length, x: ts.filter(function (t) { return V.situacao(t).id === 'atrasada'; }).length }; }
     function no(u) {
       var k = carga(u.id), filhos = users.filter(function (x) { return x.chefeId === u.id; });
-      return '<div><div class="org-node" data-user="' + u.id + '" style="cursor:' + (podeCad ? 'pointer' : 'default') + '">' + V.avatar(u.id) + '<div class="who"><b>' + esc(u.nome) + '</b><small>' + esc(u.cargo || '') + ' · ' + esc(V.PAPEIS[u.papel].nome) + (u.setor ? ' · ' + esc(u.setor) : '') + '</small></div>' +
+      return '<div><div class="org-node" data-user="' + u.id + '" style="cursor:' + (podeCad ? 'pointer' : 'default') + '">' + V.avatar(u.id) + '<div class="who"><b>' + esc(u.nome) + '</b><small>' + esc(u.cargo || '') + ' · ' + esc(V.nivelNome(u)) + (u.setor ? ' · ' + esc(u.setor) : '') + '</small></div>' +
         '<span class="badge">' + k.a + ' abertas</span>' + (k.x ? '<span class="badge b-bad">' + k.x + ' atrasadas</span>' : '') + '</div>' + (filhos.length ? '<div class="org-children">' + filhos.map(no).join('') + '</div>' : '') + '</div>';
     }
     function desenhar() {
@@ -688,12 +688,12 @@
       if (aba === 'membros' && V.MEMBROS) { V.MEMBROS.tela(c); return; }
       if (aba === 'org') {
         /* pessoas divididas por nível de acesso, em cartões (mesmo visual da escolha de nível no cadastro) */
-        var NIV = [['ti', 'TI — administração do sistema', 'TI', function (u) { return u.papel === 'admin'; }, V.PAPEIS.admin], ['dir', 'Diretoria', 'Diretor', function (u) { return u.papel === 'gestor'; }, V.PAPEIS.gestor], ['coordenador', 'Coordenadores', 'Coordenador', function (u) { return u.papel === 'coordenador'; }, V.PAPEIS.coordenador], ['colaborador', 'Colaboradores', 'Colaborador', function (u) { return u.papel === 'colaborador'; }, V.PAPEIS.colaborador]];
+        var NIV = [['ti', 'TI — administração do sistema', 'TI', function (u) { return u.papel === 'admin'; }, V.PAPEIS.admin], ['dir', 'Direção — 100% de acesso (Presidente, Superintendente, Diretor Executivo, Controladoria)', 'Direção', function (u) { return u.papel === 'gestor'; }, V.PAPEIS.gestor], ['coordenador', 'Gerentes', 'Gerente', function (u) { return u.papel === 'coordenador'; }, V.PAPEIS.coordenador], ['colaborador', 'Colaboradores', 'Colaborador', function (u) { return u.papel === 'colaborador'; }, V.PAPEIS.colaborador]];
         var cartao = function (u) {
-          var nivel = u.global && V.modoDemo ? 'Acesso global (testes)' : u.papel === 'admin' ? 'TI' : V.PAPEIS[u.papel].nome;
+          var nivel = u.papel === 'admin' && !(u.global && V.modoDemo) ? 'TI' : V.nivelNome(u);
           return '<div class="niv-card" data-user="' + u.id + '" style="cursor:' + (podeCad ? 'pointer' : 'default') + '">' + V.avatar(u.id, 'sm') + '<b>' + esc(u.nome) + '</b><span class="niv-tag niv-t-' + u.papel + '">' + esc(nivel) + '</span></div>';
         };
-        c.innerHTML = '<p class="page-intro">Equipe por nível de acesso. Diretores veem toda a instituição; coordenadores, os seus projetos e ações; colaboradores, as próprias ações.' + (podeCad ? ' Clique em uma pessoa para editar.' : '') + '</p>' +
+        c.innerHTML = '<p class="page-intro">Equipe por nível de acesso. Direção (Presidente, Superintendente, Diretor Executivo e Controladoria) tem 100% de acesso; gerentes, os seus projetos e ações, criando projetos com o aval da direção; colaboradores, os seus projetos e ações, sem criar projetos.' + (podeCad ? ' Clique em uma pessoa para editar.' : '') + '</p>' +
           NIV.map(function (n) {
             var l = users.filter(n[3]).sort(function (x, y) { return (x.papel === 'admin' ? 0 : 1) - (y.papel === 'admin' ? 0 : 1) || x.nome.localeCompare(y.nome, 'pt-BR'); });
             if (!l.length) return '';
@@ -701,7 +701,7 @@
           }).join('');
       } else {
         c.innerHTML = '<div class="table-wrap"><table class="tb"><thead><tr><th>Pessoa</th><th>Nível de acesso</th><th>Setor</th><th>Chefe imediato</th><th>Abertas</th><th>Atrasadas</th></tr></thead><tbody>' + users.map(function (u) {
-          var k = carga(u.id); return '<tr data-user="' + u.id + '"><td><div class="row" style="flex-wrap:nowrap">' + V.avatar(u.id, 'sm') + '<div><div class="t-title">' + esc(u.nome) + '</div><div class="t-sub">' + esc(u.cargo || '') + ' · ' + esc(u.email || 'sem e-mail') + '</div></div></div></td><td><span class="badge ' + (u.papel === 'admin' || u.papel === 'gestor' ? 'b-gold' : u.papel === 'coordenador' ? 'b-info' : '') + '">N' + V.PAPEIS[u.papel].nivel + ' · ' + esc(V.PAPEIS[u.papel].nome) + '</span></td><td>' + esc(u.setor || '—') + '</td><td>' + esc(V.nome(u.chefeId)) + '</td><td class="num">' + k.a + '</td><td class="num">' + (k.x ? '<span class="badge b-bad">' + k.x + '</span>' : '0') + '</td></tr>';
+          var k = carga(u.id); return '<tr data-user="' + u.id + '"><td><div class="row" style="flex-wrap:nowrap">' + V.avatar(u.id, 'sm') + '<div><div class="t-title">' + esc(u.nome) + '</div><div class="t-sub">' + esc(u.cargo || '') + ' · ' + esc(u.email || 'sem e-mail') + '</div></div></div></td><td><span class="badge ' + (u.papel === 'admin' || u.papel === 'gestor' ? 'b-gold' : u.papel === 'coordenador' ? 'b-info' : '') + '">N' + V.PAPEIS[u.papel].nivel + ' · ' + esc(V.nivelNome(u)) + '</span></td><td>' + esc(u.setor || '—') + '</td><td>' + esc(V.nome(u.chefeId)) + '</td><td class="num">' + k.a + '</td><td class="num">' + (k.x ? '<span class="badge b-bad">' + k.x + '</span>' : '0') + '</td></tr>';
         }).join('') + '</tbody></table></div>';
       }
       V.$$('[data-user]', c).forEach(function (r) { r.onclick = function () { if (podeCad) T.formUsuario(r.dataset.user); else location.hash = '#/tarefas'; }; });
@@ -723,11 +723,11 @@
         '<label class="field"><span>' + (u ? 'Nova senha (deixe em branco para manter)' : 'Senha inicial (ou deixe em branco e envie convite)') + '</span><input class="input" type="password" name="senha" autocomplete="new-password"></label><label class="field"><span>Cor</span><input class="input" type="color" name="cor" value="' + esc(d.cor) + '" style="padding:4px"></label></div>' +
         '<fieldset class="clr"' + (proprio ? ' disabled' : '') + '><legend>Nível de acesso (clearance) *' + (proprio ? ' <small class="muted">— você não pode alterar o próprio nível</small>' : '') + '</legend>' + papeis.map(function (k) {
           var p = V.PAPEIS[k]; return '<label class="clr-op"><input type="radio" name="papel" value="' + k + '"' + (k === d.papel ? ' checked' : '') + '><span class="clr-n">N' + p.nivel + '</span><span><b>' + esc(p.nome) + '</b><small>' + esc(p.desc) + '</small></span></label>';
-        }).join('') + '</fieldset><div data-limite>' + V.limiteHtml(d.papel || 'colaborador') + '</div>' +
+        }).join('') + '</fieldset><label class="field" data-funcao' + (d.papel === 'gestor' ? '' : ' hidden') + '><span>Função na Direção (100% de acesso)</span><select class="input" name="funcao">' + V.opcoes(V.FUNCOES_DIRECAO.map(function (x) { return { id: x, nome: x }; }), d.funcao || '', '— escolha —') + '</select></label><div data-limite>' + V.limiteHtml(d.papel || 'colaborador') + '</div>' +
         '<div class="notice">' + ic('escudo') + '<div>Cada pessoa entra com <b>usuário e senha próprios</b> e só vê o que o perfil permite. Peça para trocar a senha no primeiro acesso (Configurações › Meu perfil).</div></div></div>',
       rodape: (u && u.id !== V.eu.id ? '<button class="btn danger" data-des>' + ic('lixo') + (u.ativo === false ? 'Reativar' : 'Desativar') + '</button><span class="spacer"></span>' : '') + '<button class="btn" data-c>Cancelar</button><button class="btn primary" data-ok>' + ic('check') + 'Salvar</button>',
       aoAbrir: function (el, fechar) {
-        V.$$('[name="papel"]', el).forEach(function (r) { r.onchange = function () { el.querySelector('[data-limite]').innerHTML = V.limiteHtml(r.value); }; });
+        V.$$('[name="papel"]', el).forEach(function (r) { r.onchange = function () { el.querySelector('[data-limite]').innerHTML = V.limiteHtml(r.value); el.querySelector('[data-funcao]').hidden = r.value !== 'gestor'; }; });
         var f = function (n) { return el.querySelector('[name="' + n + '"]'); };
         el.querySelector('[data-c]').onclick = fechar;
         var des = el.querySelector('[data-des]'); if (des) des.onclick = function () { u.ativo = u.ativo === false; V.salvar(); V.registrar(u.ativo ? 'Usuário reativado' : 'Usuário desativado', u.nome); fechar(); V.rota(); };
@@ -741,6 +741,7 @@
           if (u && u.papel === 'admin' && !V.ehAdmin()) { V.toast('Só um administrador altera outro administrador.'); return; }
           ['nome', 'email', 'telefone', 'cargo', 'setor', 'chefeId', 'cor'].forEach(function (k) { o[k] = f(k).value.trim(); });
           if (!proprio) o.papel = nivel.value;
+          o.funcao = o.papel === 'gestor' ? f('funcao').value : '';
           if (o.setor && (V.S.org.setores || []).indexOf(o.setor) < 0) V.S.org.setores.push(o.setor);
           var fim = function () { if (!u) V.S.usuarios.push(o); V.salvar(); V.registrar(u ? 'Usuário editado' : 'Usuário criado', o.nome); fechar(); V.toast('Usuário salvo.'); V.rota(); };
           if (f('senha').value) V.definirSenha(o, f('senha').value).then(fim); else fim();

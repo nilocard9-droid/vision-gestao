@@ -131,6 +131,14 @@
   };
   W.botaoIA = function () { return W.blocoIA('tarefa'); };
   W.selo = function (w) { var n = W.contar(w); return '<span class="badge ' + (n === 7 ? 'b-ok' : n ? 'b-warn' : '') + '" data-w5-n>' + n + '/7</span>'; };
+  /* 5W2H em evidência: os 7 campos à vista; clique abre a janela */
+  W.resumo = function (tipo, id) {
+    var d = buscar(tipo, id); if (!d) return '';
+    var w = d.w5h2 || {}, n = W.contar(w), cor = function (t) { t = txt(t); return t.length > 110 ? t.slice(0, 107) + '…' : t; };
+    return '<details class="w5-resumo' + (n ? '' : ' vazio') + '" data-nao-abre><summary class="w5-resumo-t" title="Mostrar ou recolher o 5W2H">' + ic('alvo', 'ic-sm') + '<b>5W2H ' + (tipo === 'eixo' ? 'do eixo' : tipo === 'projeto' ? 'do projeto' : 'da ação') + '</b><span class="w5-n">' + n + '/7</span></summary>' +
+      (n ? '<dl>' + W.CAMPOS.map(function (c) { var v = cor(w[c[0]]); return '<div' + (v ? '' : ' class="sem"') + '><dt>' + c[1] + '</dt><dd>' + (v ? esc(v) : '—') + '</dd></div>'; }).join('') + '</dl>'
+        : '<small class="muted">Ainda não preenchido: O quê, Por quê, Onde, Quando, Quem, Como e Quanto.</small>') + '<div class="w5-resumo-abrir">' + W.icone(tipo, id) + '</div></details>';
+  };
   /* ícone 5W2H para listas, cartões e páginas */
   W.icone = function (tipo, id, grande) {
     var d = buscar(tipo, id); if (!d) return '';

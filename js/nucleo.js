@@ -180,16 +180,19 @@
   /* ---------- papéis e permissões ---------- */
   V.PAPEIS = {
     admin: { nivel: 4, nome: 'TI (administrador do sistema)', desc: 'Configurações, cadastros de pessoas, chave de IA, e-mail, integrações, backup e auditoria; não acessa projetos, ações nem o financeiro de outras pessoas' },
-    gestor: { nivel: 3, nome: 'Diretor', desc: 'Acesso a tudo de todos; cria projetos sem validação; valida os projetos dos coordenadores; faz consideração nas ações' },
-    coordenador: { nivel: 2, nome: 'Coordenador', desc: 'Acesso só aos seus projetos e ações; cria projetos que aguardam a validação da direção' },
-    colaborador: { nivel: 1, nome: 'Colaborador', desc: 'Acesso às suas ações e aos projetos em que participa; não cria projetos' }
+    gestor: { nivel: 3, nome: 'Direção', desc: '100% de acesso: Presidente, Superintendente, Diretor Executivo e Controladoria; cria projetos sem selo e dá o selo nos projetos dos gerentes' },
+    coordenador: { nivel: 2, nome: 'Gerente', desc: 'Acesso aos seus projetos e ações; cria projetos e ações mediante o aval da direção — um selo único vale para o projeto e as suas ações; cada projeto novo precisa de novo selo' },
+    colaborador: { nivel: 1, nome: 'Colaborador', desc: 'Acesso aos seus projetos e ações; não cria projetos' }
   };
+  /* funções da Direção (todas com 100% de acesso) */
+  V.FUNCOES_DIRECAO = ['Presidente', 'Superintendente', 'Diretor Executivo', 'Controladoria'];
+  V.nivelNome = function (u) { if (!u) return ''; if (u.global && V.modoDemo) return 'Acesso global (testes)'; var p = V.PAPEIS[u.papel] || {}; return u.papel === 'gestor' && u.funcao ? u.funcao : (p.nome || ''); };
   /* limite de atuação de cada nível (o servidor aplica as mesmas regras) */
   V.LIMITES = {
     admin: { ve: ['Configurações, cadastro de pessoas e registro de auditoria', 'Só os projetos e ações em que estiver como responsável ou participante'], faz: ['Cadastra pessoas e define o nível de acesso', 'Configura chave de IA, e-mail (SMTP), integrações, LGPD e backup', 'Instala e mantém o servidor'], nao: ['Não vê projetos, ações nem o Painel Financeiro de outras pessoas', 'Não valida projetos nem faz consideração da Direção', 'Não altera o próprio nível'] },
-    gestor: { ve: ['Tudo de todos: projetos, ações, reuniões, Planejamento Estratégico e Painel Financeiro'], faz: ['Cria projetos sem precisar de validação', 'Valida (dá o selo) nos projetos dos coordenadores', 'Faz consideração nas ações dos outros: vai por e-mail ao responsável e ao líder do projeto', 'Edita o Planejamento Estratégico e o financeiro'], nao: ['Não altera cadastros de administradores'] },
-    coordenador: { ve: ['Só os projetos em que está (chefe, coordenador ou participante) e as ações deles', 'O Planejamento Estratégico (leitura)'], faz: ['Cria projetos — ficam aguardando o selo da Direção', 'Cria e cobra ações dos seus projetos e da sua equipe', 'Lança medição dos KPIs pelos quais responde', 'Justifica o atraso das ações pelas quais responde'], nao: ['Não vê projetos de outras áreas', 'Não vê o Painel Financeiro', 'Não faz consideração da Direção'] },
-    colaborador: { ve: ['Só as próprias ações e os projetos de que participa'], faz: ['Atualiza o andamento e anexa evidências nas suas ações', 'Justifica o atraso das suas ações e define a nova data'], nao: ['Não cria projetos', 'Não vê ações de outras pessoas', 'Não vê o Painel Financeiro'] }
+    gestor: { ve: ['100% de acesso — tudo de todos: projetos, ações, reuniões, Planejamento Estratégico e Painel Financeiro'], faz: ['Cria projetos sem precisar de validação', 'Dá o selo (aval único) nos projetos dos gerentes: vale para o projeto e todas as suas ações', 'Faz consideração nas ações dos outros: vai por e-mail ao responsável e ao líder do projeto', 'Edita o Planejamento Estratégico e o financeiro'], nao: ['Não altera cadastros de administradores'] },
+    coordenador: { ve: ['Só os seus projetos (chefe, coordenador ou participante) e as ações deles', 'O Planejamento Estratégico (leitura)'], faz: ['Cria projetos e ações mediante o aval da Direção: um selo único vale para o projeto e as suas ações', 'Cada projeto novo precisa de um novo selo', 'Depois do selo, cria e cobra ações do projeto sem novo pedido', 'Lança medição dos KPIs pelos quais responde', 'Justifica o atraso das ações pelas quais responde'], nao: ['Não vê projetos de outras áreas', 'Não vê o Painel Financeiro', 'Não faz consideração da Direção'] },
+    colaborador: { ve: ['Só os seus projetos e as suas ações'], faz: ['Atualiza o andamento e anexa evidências nas suas ações', 'Justifica o atraso das suas ações e define a nova data'], nao: ['Não cria projetos', 'Não vê ações de outras pessoas', 'Não vê o Painel Financeiro'] }
   };
   V.limiteHtml = function (papel) {
     var l = V.LIMITES[papel]; if (!l) return '';
@@ -213,8 +216,10 @@
   V.nome = function (id) { var u = V.usuario(id); return u ? u.nome : '—'; };
   V.ehGestor = function (u) { u = u || V.eu; return !!u && u.papel === 'gestor'; }; // Diretor: gestão (projetos, ações, financeiro, validação)
   V.podeAdministrar = function (u) { u = u || V.eu; return !!u && (u.papel === 'gestor' || u.papel === 'admin'); }; // Diretor ou TI: cadastros e configurações
+  V.veTudo = function (u) { u = u || V.eu; return !!u && (u.papel === 'gestor' || u.papel === 'admin'); }; // Direção e TI veem tudo (TI sem editar a gestão)
+  V.criaProjeto = function (u) { u = u || V.eu; return !!u && (u.papel === 'gestor' || u.papel === 'coordenador'); };
   V.ehAdmin = function (u) { u = u || V.eu; return !!u && (u.papel === 'admin' || (V.modoDemo && !!u.global)); }; // na demonstração, a conta de acesso global também é TI
-  V.nomeNivel = function (u) { return u && u.global && V.modoDemo ? 'Acesso global (testes)' : ((V.PAPEIS[u && u.papel] || {}).nome || ''); };
+  V.nomeNivel = function (u) { return V.nivelNome(u); };
   /* subordinados diretos e indiretos (chefe → coordenados) */
   V.subordinados = function (id) {
     var out = [], fila = [id], visto = {};
@@ -232,7 +237,7 @@
   /* comArquivo = inclui projetos finalizados (só para diretores; usado na pasta de finalizados) */
   V.projetosVisiveis = function (comArquivo) {
     var eu = V.eu; if (!eu) return [];
-    if (V.ehGestor()) return V.S.projetos.filter(function (p) { return comArquivo || !V.finalizado(p); });
+    if (V.veTudo()) return V.S.projetos.filter(function (p) { return comArquivo || !V.finalizado(p); });
     return V.S.projetos.filter(function (p) {
       if (V.finalizado(p)) return false; // finalizados: somente diretores
       if (V.APROV && V.APROV.bloqueado(p)) return p.criadorId === eu.id; // sem selo: só quem pediu (e gestores)
@@ -242,7 +247,7 @@
   V.lideraProjeto = function (p) { return V.ehGestor() || (p && (p.chefeId === V.eu.id || (p.coordenadores || []).indexOf(V.eu.id) >= 0)); };
   V.tarefasVisiveis = function (comArquivo) {
     var eu = V.eu; if (!eu) return [];
-    if (V.ehGestor()) return V.S.tarefas.filter(function (t) { return comArquivo || !V.arquivada(t); });
+    if (V.veTudo()) return V.S.tarefas.filter(function (t) { return comArquivo || !V.arquivada(t); });
     return V.S.tarefas.filter(function (t) {
       if (V.arquivada(t)) return false; // ações de projeto finalizado: somente diretores
       if (V.APROV && V.APROV.emEspera(t)) return t.criadorId === eu.id; // sem selo: só quem pediu (e gestores)
@@ -253,7 +258,7 @@
   };
   V.podeEditarTarefa = function (t) { var p = V.projeto(t.projetoId); return V.ehGestor() || t.criadorId === V.eu.id || (!!p && V.lideraProjeto(p)); };
   V.podeAtualizarTarefa = function (t) { return V.podeEditarTarefa(t) || t.responsavelId === V.eu.id || (t.corresponsaveis || []).indexOf(V.eu.id) >= 0; };
-  V.podeCriarTarefa = function () { return !!V.eu; };
+  V.podeCriarTarefa = function () { return !!V.eu && !(V.eu.papel === 'admin' && !V.eu.global); }; // TI: só leitura
   V.usuariosVisiveis = function () {
     if (V.podeAdministrar()) return V.S.usuarios.filter(function (u) { return u.ativo !== false; });
     var ids = [V.eu.id]; if (V.eu.chefeId) ids.push(V.eu.chefeId);
@@ -381,21 +386,28 @@
   /* ---------- toast, modal e painel lateral ---------- */
   var tt;
   V.toast = function (msg) { var el = V.$('#toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(function () { el.classList.remove('show'); }, 3200); };
+  var ultimaFechada = null;
   V.janela = function (opts) {
     /* opts: { titulo, corpo (html), rodape (html), tipo: 'modal'|'sheet', largo, aoAbrir(el, fechar), aoFechar } */
     var root = document.createElement('div'); root.className = 'sheet-root';
     var tipo = opts.tipo || 'modal';
+    /* seta de voltar: janela aberta a partir de outra (por cima, ou logo após fechar a anterior) */
+    var mr = V.$('#modal-root'), porCima = !!(mr && mr.querySelector('.sheet-root')), prev = !porCima && ultimaFechada && Date.now() - ultimaFechada.em < 700 ? ultimaFechada.opts : null;
+    if (opts.titulo === 'Confirmar' || (prev && prev.titulo === 'Confirmar')) prev = null;
+    if (opts._antes) prev = opts._antes; // reaberta pela seta: mantém a cadeia
+    if (opts.titulo !== 'Confirmar' && (porCima || prev)) opts = Object.assign({}, opts, { voltar: true, _antes: prev });
+    var voltouPara = prev;
     root.innerHTML = '<div class="scrim"></div><div class="' + (tipo === 'sheet' ? 'sheet' : 'modal' + (opts.largo ? ' wide' : '')) + '" role="dialog" aria-modal="true" aria-label="' + V.esc(opts.titulo || '') + '">' +
       '<div class="sheet-head">' + (opts.voltar ? '<button class="seta-volta" data-voltar-janela aria-label="Voltar" title="Voltar">' + V.ic('retorno') + '</button>' : '') + '<h2>' + (opts.tituloHtml || V.esc(opts.titulo || '')) + '</h2><button class="icon-btn" data-fechar aria-label="Fechar">' + V.ic('x') + '</button></div>' +
       '<div class="sheet-body">' + (opts.corpo || '') + '</div>' + (opts.rodape ? '<div class="sheet-foot">' + opts.rodape + '</div>' : '') + '</div>';
     V.$('#modal-root').appendChild(root);
     var anterior = document.activeElement;
-    function fechar() { root.remove(); document.removeEventListener('keydown', esc); if (opts.aoFechar) opts.aoFechar(); if (anterior && anterior.focus) anterior.focus(); }
+    function fechar(semMemoria) { if (!root.parentNode) return; root.remove(); document.removeEventListener('keydown', esc); if (opts.aoFechar) opts.aoFechar(); if (anterior && anterior.focus) anterior.focus(); ultimaFechada = semMemoria === true ? null : { opts: opts, em: Date.now() }; }
     function esc(e) { if (e.key === 'Escape' && root === V.$('#modal-root').lastElementChild) fechar(); }
     document.addEventListener('keydown', esc);
     root.querySelector('.scrim').onclick = fechar;
     root.querySelector('[data-fechar]').onclick = fechar;
-    if (opts.voltar) root.querySelector('[data-voltar-janela]').onclick = fechar;
+    if (opts.voltar) root.querySelector('[data-voltar-janela]').onclick = function () { fechar(true); if (voltouPara) V.janela(voltouPara); };
     var painel = root.children[1];
     if (opts.aoAbrir) opts.aoAbrir(painel, fechar);
     var foco = painel.querySelector('input:not([type=hidden]),textarea,select'); if (foco && !opts.semFoco) setTimeout(function () { foco.focus(); }, 30);

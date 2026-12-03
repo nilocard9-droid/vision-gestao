@@ -18,9 +18,7 @@
   AP.precisa = function (tipo, obj) {
     var eu = V.eu; if (!eu || V.ehGestor()) return false;
     if (tipo === 'projeto') return true;
-    if (AP.bloqueado(V.projeto(obj.projetoId))) return true; // projeto ainda sem selo
-    var r = obj.responsavelId;
-    return !(r === eu.id || V.subordinados(eu.id).indexOf(r) >= 0); // liderados: independente
+    return AP.bloqueado(V.projeto(obj.projetoId)); // selo único: a ação segue o selo do projeto
   };
   /* aplica a regra no momento da criação */
   AP.marcar = function (tipo, obj) {
@@ -109,7 +107,7 @@
           : AP.recusado(x) ? '<button class="btn" data-editar>' + ic('editar') + 'Ajustar</button><button class="btn primary" data-reenviar>' + ic('enviar') + 'Pedir de novo</button>' : '<span class="badge b-warn">' + ic('relogio', 'ic-sm') + 'Aguardando a direção</span>') + '</div></div>';
     }
     var itens = f.projetos.map(function (p) { return cartao('projeto', p); }).concat(f.tarefas.map(function (t) { return cartao('tarefa', t); }));
-    main.insertAdjacentHTML('beforeend', '<p class="page-intro">' + (g ? 'Área de <b>validação da direção</b>: projetos criados por coordenadores (e ações para pessoas fora da equipe deles) só começam a valer depois que um Diretor valida. Projetos criados por Diretores não passam por aqui.' : 'Seus pedidos de validação. Projetos novos aguardam a validação da direção; ações para os seus liderados não precisam.') + '</p>' +
+    main.insertAdjacentHTML('beforeend', '<p class="page-intro">' + (g ? 'Área de <b>aval da direção</b>: projetos criados por gerentes só começam a valer depois do selo. O selo é único: vale para o projeto e todas as suas ações. Cada projeto novo precisa de novo selo. Projetos criados pela Direção não passam por aqui.' : 'Seus pedidos de aval. Cada projeto novo aguarda o selo da direção; o selo vale para o projeto e as suas ações — depois dele, ações novas no projeto não precisam de novo pedido.') + '</p>' +
       (g && itens.length > 1 ? '<div class="row end" style="margin-bottom:12px"><button class="btn gold" data-todos>' + ic('escudo') + 'Aprovar todos (' + itens.length + ')</button></div>' : '') +
       (itens.length ? '<div class="grid">' + itens.join('') + '</div>' : '<div class="card empty">' + ic('escudo') + 'Nenhum pedido aguardando aprovação.</div>') +
       (recusados.length ? '<h2 class="sec-title">' + ic('x') + 'Recusados</h2><div class="grid">' + recusados.map(function (r) { return cartao(r.tipo, r.x); }).join('') + '</div>' : ''));

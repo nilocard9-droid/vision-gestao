@@ -81,7 +81,7 @@
           var o = l.o, ok = emailValido(o.email);
           return '<tr style="cursor:default"><td><input type="checkbox" data-sel="' + l.i + '" checked></td><td><div class="t-title">' + esc(o.nome) + '</div><div class="t-sub">' + esc(o.telefone || '') + (l.ja ? ' · <span class="badge">já cadastrado</span>' : '') + '</div></td>' +
             '<td>' + (ok ? esc(o.email) + (o.repetido ? '<br><span class="badge b-warn">e-mail repetido</span>' : '') : '<span class="badge b-bad">' + (o.email ? 'e-mail inválido: ' + esc(o.email) : 'sem e-mail') + '</span>') + '</td><td>' + esc(o.cargo || '—') + '<div class="t-sub">' + esc(o.setor || '') + '</div></td>' +
-            '<td>' + (l.ja ? '<span class="badge">N' + V.PAPEIS[l.ja.papel].nivel + ' · ' + esc(V.PAPEIS[l.ja.papel].nome) + '</span>' : '<select class="input" data-papel="' + l.i + '" style="min-width:150px">' + papeis.map(function (k) { return '<option value="' + k + '"' + (k === l.papel ? ' selected' : '') + '>N' + V.PAPEIS[k].nivel + ' · ' + esc(V.PAPEIS[k].nome) + '</option>'; }).join('') + '</select>') + '</td></tr>';
+            '<td>' + (l.ja ? '<span class="badge">N' + V.PAPEIS[l.ja.papel].nivel + ' · ' + esc(V.nivelNome(l.ja)) + '</span>' : '<select class="input" data-papel="' + l.i + '" style="min-width:150px">' + papeis.map(function (k) { return '<option value="' + k + '"' + (k === l.papel ? ' selected' : '') + '>N' + V.PAPEIS[k].nivel + ' · ' + esc(V.PAPEIS[k].nome) + '</option>'; }).join('') + '</select>') + '</td></tr>';
         }).join('') + '</tbody></table></div>',
       rodape: '<button class="btn" data-c>Cancelar</button><button class="btn primary" data-ok>' + ic('check') + 'Importar selecionados</button>',
       aoAbrir: function (el, fechar) {
@@ -177,7 +177,7 @@
           return '<tr data-user="' + u.id + '"><td data-nao><input type="checkbox" data-sel="' + u.id + '"' + (ok ? '' : ' disabled title="Sem e-mail válido"') + '></td>' +
             '<td><div class="row" style="flex-wrap:nowrap">' + V.avatar(u.id, 'sm') + '<div><div class="t-title">' + esc(u.nome) + '</div><div class="t-sub">' + esc(u.cargo || '') + (u.setor ? ' · ' + esc(u.setor) : '') + '</div></div></div></td>' +
             '<td>' + (ok ? esc(u.email) : '<span class="badge b-bad">sem e-mail</span>') + '<div class="t-sub">' + esc(u.telefone || '') + '</div></td>' +
-            '<td><span class="badge">N' + V.PAPEIS[u.papel].nivel + ' · ' + esc(V.PAPEIS[u.papel].nome) + '</span></td>' +
+            '<td><span class="badge">N' + V.PAPEIS[u.papel].nivel + ' · ' + esc(V.nivelNome(u)) + '</span></td>' +
             '<td><span class="badge ' + s.cls + '">' + s.nome + '</span><div class="t-sub">' + det + '</div></td></tr>';
         }).join('') : '<tr><td colspan="5"><div class="empty">Ninguém nesta situação.</div></td></tr>') + '</tbody></table></div>';
       var env = c.querySelector('[data-env]');
@@ -235,7 +235,7 @@
       '<label class="field"><span>Celular / WhatsApp</span><input class="input" name="telefone" value="' + esc(u.telefone || '') + '" placeholder="(74) 99999-9999"></label>' +
       '<label class="field"><span>Cargo</span><input class="input" name="cargo" value="' + esc(u.cargo || '') + '"></label>' +
       '<label class="field"><span>Setor / centro de custo</span><input class="input" value="' + esc(u.setor || '—') + '" disabled></label>' +
-      '<label class="field"><span>Nível de acesso</span><input class="input" value="N' + V.PAPEIS[u.papel].nivel + ' · ' + esc(V.PAPEIS[u.papel].nome) + '" disabled></label></div>' +
+      '<label class="field"><span>Nível de acesso</span><input class="input" value="N' + V.PAPEIS[u.papel].nivel + ' · ' + esc(V.nivelNome(u)) + '" disabled></label></div>' +
       '<h3 style="margin:6px 0 0;font-size:16px">Senha definitiva</h3><div class="grid g2"><label class="field"><span>Nova senha *</span><input class="input" type="password" name="nova" autocomplete="new-password" required></label>' +
       '<label class="field"><span>Repita a nova senha *</span><input class="input" type="password" name="conf" autocomplete="new-password" required></label></div><small class="muted">' + esc(V.REGRA_SENHA) + ' Não use a senha provisória.</small>' +
       '<label class="row" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" name="ciente" required style="margin-top:3px"><span>Li o <a href="#" data-aviso>aviso de privacidade</a> e entendo que meus dados (nome, contato, foto e atividades no sistema) são usados para a gestão de projetos e ações da instituição.</span></label>' +
