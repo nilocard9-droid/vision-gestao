@@ -973,3 +973,12 @@ tr.clicavel { cursor: pointer; } tr.clicavel:hover td { background: var(--surfac
 /* rosca clicável: fatia e legenda levam às ações */
 .pz-link { cursor: pointer; } .pz-link:hover path, .pz-link:hover circle { opacity: .8; }
 .pz-leg { color: inherit; text-decoration: none; border-radius: 6px; padding-left: 4px !important; margin-left: -4px; } .pz-leg:hover { background: var(--surface-2); } .pz-leg:hover span:first-of-type { text-decoration: underline; }
+
+/* quadro na horizontal: cada status é uma faixa; os cartões ficam lado a lado */
+.kanban { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: 1fr; overflow-x: visible; }
+.kcol { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-content: start; align-items: start; min-height: 64px; }
+.kcol h3 { grid-column: 1 / -1; }
+.kcol h3 .badge { margin-left: 0; }
+.kcol:not(:has(.kcard)) { min-height: 0; padding: 6px 10px; opacity: .7; } /* sem ações: faixa contraída, só o título (ainda recebe cartão arrastado) */
+.kcol:not(:has(.kcard)) h3 { margin: 0 4px; }
+.kcol.over:not(:has(.kcard)) { min-height: 70px; opacity: 1; }
