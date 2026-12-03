@@ -951,3 +951,15 @@ tr.clicavel { cursor: pointer; } tr.clicavel:hover td { background: var(--surfac
 .w5-ia { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
 .w5-ia small { flex: 1; min-width: 200px; font-size: 12.5px; }
 .g2-nome .w5-ic { margin-left: 4px; }
+
+/* gráfico de linha: guia e caixa de detalhes ao passar o mouse */
+.ch-hov { cursor: crosshair; } .ch-hov .ch-guia { stroke: var(--ink-3, #8A99A6); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0; } .ch-hov.on .ch-guia { opacity: .8; }
+.chart-tip { position: fixed; z-index: 9999; pointer-events: none; max-width: 300px; background: var(--surface, #10324B); color: var(--ink, #fff); border: 1px solid var(--line, #2a4a66); border-radius: 10px; padding: 9px 11px; font-size: 12.5px; line-height: 1.45; box-shadow: 0 10px 30px rgba(0,0,0,.35); display: grid; gap: 3px; }
+.chart-tip[hidden] { display: none; }
+.chart-tip span { display: block; } .chart-tip i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+.chart-tip small { opacity: .75; } .chart-tip .ct-meta { opacity: .8; font-size: 11.5px; } .chart-tip .ct-det { border-top: 1px solid var(--line, #2a4a66); margin-top: 4px; padding-top: 5px; opacity: .9; }
+.ch-nota { font-size: 12px; margin: 6px 0 0; }
+
+/* nomes com explicação ao passar o mouse */
+.dica { border-bottom: 1px dotted currentColor; cursor: help; }
+.chart-tip { white-space: normal; }

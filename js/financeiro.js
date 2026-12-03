@@ -29,6 +29,34 @@
     var bruta = s('receita'), ded = s('deducao'), glosas = s('deducao', { glosa: true }), liquida = bruta - ded, custos = s('custo'), bruto = liquida - custos, despesas = s('despesa'), resultado = bruto - despesas;
     return { bruta: bruta, deducoes: ded, glosas: glosas, liquida: liquida, custos: custos, resultadoBruto: bruto, despesas: despesas, resultado: resultado, margem: liquida ? resultado / liquida * 100 : null, glosaPct: bruta ? glosas / bruta * 100 : null };
   };
+  /* gráfico Margem e glosas: % por mês, metas dos KPIs ligados e detalhe em R$ ao passar o mouse */
+  FIN.specMargem = function (ms) {
+    var R = function (v) { return 'R$ ' + (Math.round((+v || 0) / 100) / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' mil'; };
+    var metas = []; FIN.kpisLigados().forEach(function (k) { var v = parseFloat(String(k.meta).replace(',', '.')); if (isFinite(v)) metas.push({ nome: 'Meta ' + (/glosa/i.test(k.nome) ? 'glosas' : 'margem'), valor: v, cor: /glosa/i.test(k.nome) ? '#E08A7E' : '#7FCFA4' }); });
+    var num = function (v) { return v == null ? null : +v.toFixed(1); };
+    return { tipo: 'linha', sufixo: '%', metas: metas, rotulos: ms.map(function (m) { return MESES[+m.slice(5) - 1]; }),
+      series: [{ nome: 'Margem operacional', valores: ms.map(function (m) { return num(FIN.dre([m]).margem); }), cor: '#2F8A5F' }, { nome: 'Índice de glosas', valores: ms.map(function (m) { return num(FIN.dre([m]).glosaPct); }), cor: '#C0392B' }],
+      detalhes: ms.map(function (m) { var d = FIN.dre([m]); return 'Receita bruta: ' + R(d.bruta) + '\nGlosas: ' + R(d.glosas) + '\nReceita líquida: ' + R(d.liquida) + '\nCustos + despesas: ' + R(d.custos + d.despesas) + '\nResultado: ' + R(d.resultado); }),
+      nota: 'Margem operacional = resultado ÷ receita líquida. Índice de glosas = glosas ÷ receita bruta. Margem abaixo de zero = mês com prejuízo. Passe o mouse sobre o gráfico para ver os valores de cada mês.' };
+  };
+  /* o que cada nome significa (aparece ao passar o mouse) */
+  FIN.DICAS = {
+    'Conta': 'Linha do plano de contas: de onde vem o dinheiro (receita) ou para onde vai (dedução, custo, despesa).',
+    'Orçado': 'Valor planejado para a conta no período escolhido.',
+    'Realizado': 'Valor que de fato aconteceu no período, lançado pelo financeiro.',
+    'Impacto': 'Quanto o desvio pesou contra o resultado, em R$. Receita: quanto entrou a menos do que o orçado. Dedução, custo ou despesa: quanto saiu a mais do que o orçado. Quanto maior, mais o desvio piorou o resultado.',
+    'Receita bruta': 'Tudo o que a instituição faturou: SUS, convênios, particular e outros recursos, antes de qualquer desconto.',
+    'Deduções da receita': 'Valores que saem da receita bruta antes de virar receita líquida, como glosas e impostos sobre o faturamento.',
+    'Custos assistenciais': 'Gastos ligados diretamente ao atendimento: pessoal assistencial, medicamentos, materiais, exames.',
+    'Despesas operacionais': 'Gastos da estrutura administrativa: administração, manutenção, serviços de apoio.',
+    'Glosas': 'Valores faturados que o pagador (SUS ou convênio) recusou pagar, por erro de cobrança, documentação ou regra do contrato.',
+    'Receita líquida': 'Receita bruta menos as deduções (glosas e impostos). É o dinheiro que de fato fica para pagar custos e despesas.',
+    'Custos + despesas': 'Soma de tudo o que a instituição gastou para funcionar no período.',
+    'Resultado operacional': 'Receita líquida menos custos e despesas. Positivo: sobrou dinheiro. Negativo: prejuízo no período.',
+    'Margem operacional': 'Resultado operacional ÷ receita líquida, em %. Mostra quanto sobra de cada R$ 100 recebidos. Abaixo de zero = prejuízo.',
+    'Índice de glosas': 'Glosas ÷ receita bruta, em %. Mostra quanto do que foi faturado o pagador recusou. Quanto menor, melhor.'
+  };
+  FIN.dica = function (nome, html) { var d = FIN.DICAS[nome]; return d ? '<span class="dica" data-dica="' + esc(d) + '">' + (html || esc(nome)) + '</span>' : (html || esc(nome)); };
   FIN.periodo = function (mes, acumulado) { var ano = mes.slice(0, 4), ms = mesesAno(ano); return acumulado ? ms.slice(0, ms.indexOf(mes) + 1) : [mes]; };
   /* desvio favorável? receita acima do orçado é bom; custo/despesa/dedução abaixo é bom */
   FIN.desvio = function (grupo, orc, real) { if (orc == null || real == null) return { cls: 'none', nome: 'Sem orçamento' }; var d = real - orc, bomSeMaior = grupo === 'receita', tol = Math.abs(orc) * 0.02; if (Math.abs(d) <= tol) return { cls: 'ok', nome: 'No orçamento' }; var fav = bomSeMaior ? d > 0 : d < 0; return { cls: fav ? 'ok' : Math.abs(d) <= Math.abs(orc) * 0.05 ? 'warn' : 'bad', nome: fav ? 'Favorável' : 'Desfavorável' }; };
@@ -198,7 +226,7 @@
   var FAROL = { ok: '#2F8A5F', warn: '#C98A12', bad: '#C0392B', none: '#8A99A6' };
   function visao(c, params) {
     var p = periodoUI(c, params), meses = FIN.periodo(p.mes, p.acum), R = FIN.dre(meses), O = FIN.dre(meses, 'orcado'), ms = mesesAno(D().ano).filter(FIN.temRealizado);
-    var card = function (rot, val, sub, cls, icone) { return '<div class="card kpi ' + (cls || '') + '"><div class="lbl">' + ic(icone || 'grafico') + rot + '</div><div class="val num">' + val + '</div><div class="sub">' + sub + '</div></div>'; };
+    var card = function (rot, val, sub, cls, icone) { return '<div class="card kpi ' + (cls || '') + '"><div class="lbl">' + ic(icone || 'grafico') + FIN.dica(rot) + '</div><div class="val num">' + val + '</div><div class="sub">' + sub + '</div></div>'; };
     var var1 = function (r, o, maiorBom) { if (!o) return ''; var d = (r - o) / Math.abs(o) * 100, bom = maiorBom ? d >= 0 : d <= 0; return '<span style="color:' + (bom ? FAROL.ok : FAROL.bad) + ';font-weight:700">' + (d >= 0 ? '▲ ' : '▼ ') + pct(Math.abs(d)) + '</span> vs orçado'; };
     var cd = FIN.contas().map(function (x) { var o = FIN.soma({ grupo: x.grupo, conta: x.conta, meses: meses, campo: 'orcado' }), r = FIN.soma({ grupo: x.grupo, conta: x.conta, meses: meses }), dv = FIN.desvio(x.grupo, o, r); return { x: x, o: o, r: r, d: r - o, dv: dv, impacto: x.grupo === 'receita' ? o - r : r - o }; }).filter(function (z) { return z.dv.nome === 'Desfavorável'; }).sort(function (a, b) { return b.impacto - a.impacto; }).slice(0, 6);
     var kl = FIN.kpisLigados();
@@ -209,8 +237,8 @@
       card('Margem operacional', pct(R.margem), 'orçado ' + pct(O.margem), R.margem >= O.margem ? 'ok' : 'alerta', 'grafico') +
       card('Índice de glosas', pct(R.glosaPct), 'orçado ' + pct(O.glosaPct) + ' · ' + FIN.reais(R.glosas, true), R.glosaPct <= O.glosaPct ? 'ok' : 'alerta', 'alerta') + '</div>' +
       '<div class="dash" style="margin-top:14px"><div class="card s7"><h2>' + ic('grafico') + 'Receita líquida × custos e despesas (R$ mil)</h2>' + V.grafico({ tipo: 'barras', rotulos: ms.map(function (m) { return MESES[+m.slice(5) - 1]; }), series: [{ nome: 'Receita líquida', valores: ms.map(function (m) { return Math.round(FIN.dre([m]).liquida / 1000); }), cor: '#164C72' }, { nome: 'Custos + despesas', valores: ms.map(function (m) { var r = FIN.dre([m]); return Math.round((r.custos + r.despesas) / 1000); }), cor: '#B88A4A' }] }) + '</div>' +
-      '<div class="card s5"><h2>' + ic('alvo') + 'Margem e glosas (%)</h2>' + V.grafico({ tipo: 'linha', rotulos: ms.map(function (m) { return MESES[+m.slice(5) - 1]; }), series: [{ nome: 'Margem operacional', valores: ms.map(function (m) { return +FIN.dre([m]).margem.toFixed(1); }), cor: '#2F8A5F' }, { nome: 'Índice de glosas', valores: ms.map(function (m) { return +FIN.dre([m]).glosaPct.toFixed(1); }), cor: '#C0392B' }] }) + '</div>' +
-      '<div class="card s7"><h2>' + ic('alerta') + 'Maiores desvios desfavoráveis</h2>' + (cd.length ? '<div class="table-wrap"><table class="tb"><thead><tr><th>Conta</th><th>Orçado</th><th>Realizado</th><th>Impacto</th></tr></thead><tbody>' + cd.map(function (z) { return '<tr><td><b>' + esc(z.x.conta) + '</b><div class="t-sub">' + esc(GR.find(function (g) { return g.id === z.x.grupo; }).nome) + '</div></td><td class="num">' + FIN.reais(z.o) + '</td><td class="num">' + FIN.reais(z.r) + '</td><td class="num" style="color:' + FAROL[z.dv.cls] + ';font-weight:700">' + FIN.reais(z.impacto) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">' + ic('check') + 'Nenhum desvio desfavorável no período.</div>') + '</div>' +
+      '<div class="card s5"><h2>' + ic('alvo') + 'Margem e glosas (%)</h2>' + V.grafico(FIN.specMargem(ms)) + '</div>' +
+      '<div class="card s7"><h2>' + ic('alerta') + 'Maiores desvios desfavoráveis</h2>' + (cd.length ? '<div class="table-wrap"><table class="tb"><thead><tr><th>' + FIN.dica('Conta') + '</th><th>' + FIN.dica('Orçado') + '</th><th>' + FIN.dica('Realizado') + '</th><th>' + FIN.dica('Impacto') + '</th></tr></thead><tbody>' + cd.map(function (z) { return '<tr><td><b>' + FIN.dica(z.x.conta) + '</b><div class="t-sub">' + FIN.dica(GR.find(function (g) { return g.id === z.x.grupo; }).nome) + '</div></td><td class="num">' + FIN.reais(z.o) + '</td><td class="num">' + FIN.reais(z.r) + '</td><td class="num" style="color:' + FAROL[z.dv.cls] + ';font-weight:700"><span class="dica" data-dica="' + esc(z.x.grupo === 'receita' ? 'Entrou ' + FIN.reais(z.impacto) + ' a menos do que o orçado nesta receita (' + FIN.reais(z.r) + ' realizado contra ' + FIN.reais(z.o) + ' orçado).' : 'Saiu ' + FIN.reais(z.impacto) + ' a mais do que o orçado nesta conta (' + FIN.reais(z.r) + ' realizado contra ' + FIN.reais(z.o) + ' orçado).') + ' Esse valor reduziu o resultado do período.">' + FIN.reais(z.impacto) + '</span></td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">' + ic('check') + 'Nenhum desvio desfavorável no período.</div>') + '</div>' +
       '<div class="card s5"><h2>' + ic('alvo') + 'Ligado ao Planejamento</h2>' + (kl.length ? kl.map(function (k) { var f = V.ESTR.farol(k); return '<div class="row" style="gap:8px;margin:6px 0"><i class="farol f-' + f.cls + '"></i><a href="#" data-k="' + k.id + '"><b>' + esc(k.nome) + '</b></a><span class="spacer"></span><small class="num">' + (f.ultimo ? f.ultimo.valor + (k.unidade === '%' ? '%' : '') + ' (' + esc(f.ultimo.periodo) + ')' : '—') + ' / meta ' + esc(String(k.meta)) + '</small></div>'; }).join('') + '<button class="btn sm gold" data-sync style="margin-top:8px">' + ic('atualizar', 'ic-sm') + 'Atualizar estes KPIs com o financeiro</button><p class="muted" style="font-size:12.5px;margin:6px 0 0">Lança a margem e o índice de glosas de cada mês realizado como medição dos KPIs.</p>' : '<p class="muted">Nenhum KPI de margem ou glosas no Planejamento Estratégico.</p>') + '</div></div>';
     p.ligar();
     var s = c.querySelector('[data-sync]'); if (s) s.onclick = function () { var n = FIN.atualizarKpis(); V.toast(n + ' medição(ões) lançadas nos KPIs.'); V.rota(); };
