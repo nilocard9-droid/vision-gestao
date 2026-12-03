@@ -42,7 +42,7 @@
   /* ---------- contexto para a IA: o projeto inteiro e a ação ---------- */
   function ctxProjeto(p) {
     if (!p) return 'Projeto: sem projeto';
-    var ts = V.S.tarefas.filter(function (t) { return t.projetoId === p.id && t.status !== 'cancelada'; });
+    var ts = V.tarefasVisiveis(true).filter(function (t) { return t.projetoId === p.id && t.status !== 'cancelada'; }); // só o que a pessoa pode ver
     var w = p.w5h2 || {}, wj = W.CAMPOS.filter(function (c) { return txt(w[c[0]]); }).map(function (c) { return '  ' + c[1] + ': ' + txt(w[c[0]]); }).join('\n');
     return [
       'PROJETO: ' + p.nome,
