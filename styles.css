@@ -938,3 +938,7 @@ tr.clicavel { cursor: pointer; } tr.clicavel:hover td { background: var(--surfac
 .ti-acoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; } .ti-acoes .btn { justify-content: flex-start; }
 
 .ti-teste-acoes { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+
+/* 5W2H: botão que abre o painel */
+.w5-box { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--surface-2); }
+.w5-box [data-w5-abrir] .badge { margin-left: 4px; }

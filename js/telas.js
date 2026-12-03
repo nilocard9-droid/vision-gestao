@@ -302,20 +302,22 @@
         '<label class="field"><span>Prazo *</span><input class="input" type="date" name="prazo" value="' + esc(d.prazo || '') + '"></label>' +
         '<label class="field"><span>Status</span><select class="input" name="status">' + V.opcoes(V.STATUS, d.status || 'afazer') + '</select></label></div>' +
         '<label class="field"><span>Descrição</span><textarea class="input" name="descricao" rows="3">' + esc(d.descricao || '') + '</textarea></label>' +
-        '<div class="row"><h3 style="margin:6px 0 0;font-size:16px;flex:1">Plano 5W2H</h3><button class="btn sm ai-btn" type="button" data-sug>' + ic('ia', 'ic-sm') + 'Preencher com IA</button></div>' +
-        '<div class="w5h2">' + campos5.map(function (c) { return '<label class="field"><span><b>' + c[1] + '</b>' + c[2] + '</span><textarea class="input" rows="2" name="w_' + c[0] + '">' + esc(w[c[0]] || '') + '</textarea></label>'; }).join('') + '</div></div>',
+        '<div class="w5-box" data-w5box><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" type="button" data-w5-abrir aria-expanded="false">' + ic('alvo') + '5W2H ' + V.W5H2.selo(w) + '</button><small class="muted" style="flex:1">O VISION preenche o quê, quem, quando e onde. O resto você escreve ou gera com IA.</small></div>' +
+        '<div class="w5-painel" data-w5painel hidden><div class="row" style="margin:10px 0 8px"><h3 style="margin:0;font-size:16px;flex:1">Plano 5W2H</h3>' + V.W5H2.botaoIA() + '</div>' + V.W5H2.campos(w) + '</div></div></div>',
       rodape: '<button class="btn" data-cancelar>Cancelar</button><button class="btn primary" data-ok>' + ic('check') + (t ? 'Salvar' : 'Criar ação') + '</button>',
       aoAbrir: function (el, fechar) {
         var f = function (n) { return el.querySelector('[name="' + n + '"]'); };
         f('projetoId').onchange = function () { var r = responsaveisPossiveis(f('projetoId').value), atual = f('responsavelId').value; f('responsavelId').innerHTML = V.opcoes(r.map(function (u) { return { id: u.id, nome: u.nome + (u.cargo ? ' — ' + u.cargo : '') }; }), atual); };
         el.querySelector('[data-cancelar]').onclick = fechar;
-        el.querySelector('[data-sug]').onclick = function () {
-          if (!IA.exigir()) return; var b = this; if (!f('titulo').value.trim()) { V.toast('Escreva o título da ação primeiro.'); return; }
-          b.disabled = true; b.innerHTML = '<span class="typing"><i></i><i></i><i></i></span> Pensando…';
-          IA.json(SIS_GESTAO, 'Monte o 5W2H da ação a seguir, com textos curtos e práticos, usando só o que está abaixo (o que não constar: "A definir"; custo: "A orçar"). Retorne {"what","why","where","when","who","how","howMuch"}.\nAção: ' + f('titulo').value + '\nDescrição: ' + f('descricao').value + '\nProjeto: ' + ((V.projeto(f('projetoId').value) || {}).nome || '-') + '\nResponsável: ' + V.nome(f('responsavelId').value) + '\nPrazo: ' + f('prazo').value + '\nInstituição: ' + V.S.org.nome)
-            .then(function (j) { campos5.forEach(function (c) { if (j[c[0]]) f('w_' + c[0]).value = j[c[0]]; }); V.toast('5W2H sugerido. Revise antes de salvar.'); })
-            .catch(function (e) { V.toast(e.message); }).finally(function () { b.disabled = false; b.innerHTML = ic('ia', 'ic-sm') + 'Preencher com IA'; });
+        var dadosForm = function () { var o = { id: t && t.id }; ['titulo', 'projetoId', 'responsavelId', 'prioridade', 'inicio', 'prazo', 'descricao'].forEach(function (k) { o[k] = f(k).value; }); V.ESTR.lerTarefa(el, o); return o; };
+        var w5box = el.querySelector('[data-w5box]'), w5p = el.querySelector('[data-w5painel]'), w5b = el.querySelector('[data-w5-abrir]');
+        var w5n = function () { var n = V.W5H2.contar(V.W5H2.ler(w5box)), x = w5b.querySelector('[data-w5-n]'); x.textContent = n + '/7'; x.className = 'badge ' + (n === 7 ? 'b-ok' : n ? 'b-warn' : ''); };
+        w5b.onclick = function () {
+          var abrir = w5p.hidden; w5p.hidden = !abrir; w5b.setAttribute('aria-expanded', abrir);
+          if (abrir) { var a = V.W5H2.auto(dadosForm()); Object.keys(a).forEach(function (k) { var x = f('w_' + k); if (x && !x.value.trim()) x.value = a[k]; }); w5n(); }
         };
+        w5box.addEventListener('input', w5n);
+        V.W5H2.ligarIA(w5box, dadosForm);
         el.querySelector('[data-ok]').onclick = function () {
           var todoTexto = [f('titulo').value, f('descricao').value].concat(campos5.map(function (c) { return f('w_' + c[0]).value; })).join(' '), btnOk = this;
           if (!btnOk.dataset.lgpdOk && V.LGPD.temDadoPaciente(todoTexto)) { V.LGPD.conferirTexto(todoTexto).then(function (ok) { if (ok) { btnOk.dataset.lgpdOk = '1'; btnOk.click(); } }); return; }
@@ -333,13 +335,14 @@
           }
           var respAntes = t && t.responsavelId, novo = !t, obj = t || { id: V.uid(), criadorId: V.eu.id, criadoEm: new Date().toISOString(), atualizacoes: [], anexos: [], cobrancas: [], progresso: 0, origem: base.origem };
           ['titulo', 'projetoId', 'responsavelId', 'prioridade', 'inicio', 'prazo', 'status', 'descricao'].forEach(function (k) { obj[k] = f(k).value.trim ? f(k).value.trim() : f(k).value; }); V.ESTR.lerTarefa(el, obj);
-          obj.w5h2 = {}; campos5.forEach(function (c) { obj.w5h2[c[0]] = f('w_' + c[0]).value.trim(); });
+          obj.w5h2 = V.W5H2.ler(el); V.W5H2.completar(obj.w5h2, obj); // automático: o quê, quem, quando, onde
           if (obj.status === 'concluida') { obj.progresso = 100; obj.concluidaEm = obj.concluidaEm || new Date().toISOString(); }
           var aguardando = novo && V.APROV.marcar('tarefa', obj);
           if (novo) { obj.atualizacoes.push({ id: V.uid(), autorId: V.eu.id, em: obj.criadoEm, texto: 'Ação criada e atribuída a ' + V.nome(obj.responsavelId) + '.', status: obj.status, progresso: 0 }); V.S.tarefas.push(obj); }
           salvarTarefa(obj, novo ? 'Ação criada' : 'Ação editada'); fechar(); V.toast(novo ? 'Ação criada.' : 'Ação salva.');
           if (aguardando) { V.APROV.avisarGestores('tarefa', obj); V.toast('Ação enviada para aprovação de um diretor (responsável fora da sua equipe).'); }
           else if (!V.APROV.emEspera(obj) && (novo || respAntes !== obj.responsavelId)) V.BRIEF.novaTarefa(obj); // aviso por e-mail ao responsável
+          if (novo) V.W5H2.autoIA(obj, function (x) { salvarTarefa(x, '5W2H gerado pela IA'); });
           if (aoSalvar) aoSalvar(obj); else V.rota();
         };
       } });
@@ -427,8 +430,11 @@
               '<div class="field"><span>Progresso</span>' + V.barra(t.progresso) + '</div>') + '</div>';
         }
         function w5() {
-          var w = t.w5h2 || {}, c = [['what', 'O QUÊ'], ['why', 'POR QUÊ'], ['where', 'ONDE'], ['when', 'QUANDO'], ['who', 'QUEM'], ['how', 'COMO'], ['howMuch', 'QUANTO']];
-          return '<div class="w5h2">' + c.map(function (x) { return '<div class="field"><span><b>' + x[1] + '</b></span><div style="white-space:pre-wrap">' + (w[x[0]] ? esc(w[x[0]]) : '<span class="muted">—</span>') + '</div></div>'; }).join('') + '</div>' + (podeEd ? '<div class="row end" style="margin-top:12px"><button class="btn" data-editar2>' + ic('editar') + 'Editar 5W2H</button></div>' : '');
+          var w = t.w5h2 || {}, n = V.W5H2.contar(w);
+          if (!podeEd) return V.W5H2.campos(w, true);
+          var vw = JSON.parse(JSON.stringify(w)); V.W5H2.completar(vw, t);
+          return '<div data-w5box><div class="row" style="margin-bottom:10px;gap:8px;flex-wrap:wrap"><span class="muted" style="flex:1;font-size:13px">' + (n === 7 ? '5W2H completo.' : 'Campos vazios ficam abertos para escrita. O VISION já preencheu o que sabe da ação.') + '</span>' + V.W5H2.botaoIA() + '</div>' +
+            V.W5H2.campos(vw) + '<div class="row end" style="margin-top:12px"><button class="btn primary" data-w5-salvar>' + ic('check') + 'Salvar 5W2H</button></div></div>';
         }
         function itemTl(a) {
           return '<div class="tl-item' + (a.cobranca ? ' cobranca' : '') + '">' + V.avatar(a.autorId, 'sm') + '<div class="tl-b"><div class="tl-h"><b>' + esc(V.nome(a.autorId)) + '</b><span>' + V.dataHora(a.em) + '</span>' + (a.progresso != null ? '<span class="badge">' + a.progresso + '%</span>' : '') + (a.cobranca ? '<span class="badge b-late">' + ic('sino', 'ic-sm') + 'cobrança</span>' : '') + (a.parecer && V.PARECER.lista(t).some(function (p) { return p.id === a.parecer; }) ? '<span class="badge b-gold">' + ic('escudo', 'ic-sm') + 'consideração da Direção</span>' : '') + '</div><p>' + esc(a.texto) + '</p></div></div>';
@@ -458,7 +464,15 @@
           var jb = cont.querySelector('[data-justificar]'); if (jb) jb.onclick = function () { V.justificarAtraso(t, {}, function () { abaAtual = 'resumo'; render(); }); };
           if (abaAtual === 'parecer') V.PARECER.ligar(cont, t, function (acao) { salvarTarefa(t, acao); }, function () { var b = el.querySelector('[data-aba="parecer"]'); if (b) b.textContent = 'Consideração da Direção (' + V.PARECER.lista(t).length + ')'; render(); });
           var ca = cont.querySelector('[data-consid-atraso]'); if (ca) ca.onclick = function () { abaAtual = 'parecer'; render(); var x = cont.querySelector('[data-parecer]'); if (x) { x.value = 'Sobre o atraso de ' + (-V.diasAte(t.prazo)) + ' dia(s): '; x.focus(); } };
-          var ed2 = cont.querySelector('[data-editar2]'); if (ed2) ed2.onclick = function () { fechar(); T.formTarefa({ id: t.id }); };
+          var w5box = cont.querySelector('[data-w5box]');
+          if (w5box) {
+            V.W5H2.ligarIA(w5box, function () { return t; });
+            w5box.querySelector('[data-w5-salvar]').onclick = function () {
+              var o = V.W5H2.ler(w5box), tx = V.W5H2.CAMPOS.map(function (c) { return o[c[0]]; }).join(' '), b = this;
+              if (!b.dataset.lgpdOk && V.LGPD.temDadoPaciente(tx)) { V.LGPD.conferirTexto(tx).then(function (ok) { if (ok) { b.dataset.lgpdOk = '1'; b.click(); } }); return; }
+              t.w5h2 = o; salvarTarefa(t, '5W2H atualizado'); V.toast('5W2H salvo.'); render();
+            };
+          }
           var drop = cont.querySelector('[data-drop]');
           if (drop) {
             var inp = drop.querySelector('[data-file]');
