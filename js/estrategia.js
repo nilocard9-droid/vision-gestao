@@ -382,6 +382,18 @@
     if (!ES.dados()) { V.toast('Importe ou cadastre o plano antes.'); return; }
     V.assistenteCom('A partir do PLANEJAMENTO ESTRATÉGICO do VISION, sugira de 1 a 3 projetos para os KPIs fora da meta, em atenção ou sem projeto. Para cada um, entregue um bloco vision-projeto com kpiIds (ids dos KPIs do planejamento), chefe sugerido entre os responsáveis dos setores, prazo dentro do período do plano e ações 5W2H com kpiId em cada ação. Antes de cada bloco, diga em uma linha qual objetivo e eixo o projeto atende e qual meta pretende mover. Não invente KPI nem meta; o custo (howMuch) fica "A orçar" se não houver dado.', [], 'gh-alirezarezvani-claude-skills-project-management-skills-senior-pm');
   };
+  /* relatório de KPIs com IA: situação, tendência, causas registradas e próximos passos */
+  ES.relatorioKpisIA = function (setorId) {
+    if (!ES.dados() || !E().kpis.length) { V.toast('Cadastre os KPIs do planejamento antes.'); return; }
+    var st = setorId && ES.setor(setorId);
+    V.assistenteCom('Faça o RELATÓRIO DE KPIs do VISION' + (st ? ' do setor ' + st.nome : ' de todos os setores') + ' (dados em planejamento_estrategico, projetos e tarefas do contexto). Estrutura: 1) resumo executivo em 3 linhas (quantos no alvo, em atenção, fora da meta e sem medição); 2) tabela por KPI: setor, responsável, último valor e período, meta, atingimento, farol e tendência das últimas medições; 3) destaques positivos; 4) KPIs críticos (fora da meta ou piorando) com o projeto e as ações que os movem e a situação dessas ações (atrasadas, sem atualização); 5) KPIs sem medição ou sem projeto; 6) recomendações práticas com responsável e prazo sugerido; 7) um gráfico vision-grafico com o atingimento por KPI. Use só os números do VISION; o que não houver, diga "sem dado". Ofereça no fim gerar em PDF ou Excel.', [], 'relatorio-gerencial');
+  };
+  /* sugestão de KPIs com IA: lacunas do BSC, objetivos sem KPI, setores sem KPI */
+  ES.sugerirKpisIA = function (setorId) {
+    if (!ES.dados()) { V.toast('Importe ou cadastre o plano antes.'); return; }
+    var st = setorId && ES.setor(setorId);
+    V.assistenteCom('SUGIRA KPIs para o PLANEJAMENTO ESTRATÉGICO do VISION' + (st ? ', com foco no setor ' + st.nome : '') + ' (dados em planejamento_estrategico do contexto). Primeiro aponte as lacunas: objetivos sem KPI, setores sem KPI, perspectivas do BSC com poucos indicadores e KPIs que só medem resultado sem indicador de processo. Depois sugira de 3 a 8 KPIs. Para cada um, em tabela: nome, objetivo e eixo que atende (use os que já existem), setor e responsável sugeridos entre os já cadastrados, fórmula (numerador ÷ denominador), unidade, polaridade (maior ou menor é melhor), frequência de medição, fonte do dado e meta sugerida. Meta: só proponha número se houver base no contexto (medição anterior, referência do próprio plano); se não houver, escreva "medir primeiro (linha de base)". Não invente dado. Diga no fim que o Diretor cadastra o KPI em Planejamento → Estrutura → KPIs → Adicionar.', [], 'indicador');
+  };
   ES.importarExcel = function () {
     escolherArquivo('.xlsx,.xls,.ods', false, function (fs) { V.toast('Lendo a planilha…'); ES.lerExcel(fs[0]).then(function (raw) { previa(raw, 'planilha ' + fs[0].name); }).catch(function (er) { V.toast(er.message); }); });
   };
@@ -675,9 +687,11 @@
       }).join('') : '<div class="card empty">' + ic('grafico') + 'Nenhum KPI com esse filtro.</div>';
       V.$$('[data-medir]', c).forEach(function (b) { b.onclick = function () { ES.medir(ES.kpi(b.dataset.medir), function () { V.rota(); }); }; });
     };
-    c.innerHTML = '<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:12px"><div class="chips" data-chips>' + [['', 'Todos'], ['ok', 'No alvo'], ['warn', 'Atenção'], ['bad', 'Fora da meta'], ['none', 'Sem medição']].map(function (x) { return '<button class="chip" data-v="' + x[0] + '" aria-pressed="' + (x[0] === filtro) + '">' + (x[0] ? bola(x[0]) : '') + x[1] + ' <b>' + e.kpis.filter(function (k) { return !x[0] || ES.farol(k).cls === x[0]; }).length + '</b></button>'; }).join('') + '</div><span class="spacer"></span><select class="input" data-setor style="width:auto"><option value="">Todos os setores</option>' + e.setores.map(function (s) { return '<option value="' + s.id + '"' + (s.id === setorF ? ' selected' : '') + '>' + esc(s.nome) + '</option>'; }).join('') + '</select></div><div data-lista></div>';
+    c.innerHTML = '<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:12px"><div class="chips" data-chips>' + [['', 'Todos'], ['ok', 'No alvo'], ['warn', 'Atenção'], ['bad', 'Fora da meta'], ['none', 'Sem medição']].map(function (x) { return '<button class="chip" data-v="' + x[0] + '" aria-pressed="' + (x[0] === filtro) + '">' + (x[0] ? bola(x[0]) : '') + x[1] + ' <b>' + e.kpis.filter(function (k) { return !x[0] || ES.farol(k).cls === x[0]; }).length + '</b></button>'; }).join('') + '</div><span class="spacer"></span><select class="input" data-setor style="width:auto"><option value="">Todos os setores</option>' + e.setores.map(function (s) { return '<option value="' + s.id + '"' + (s.id === setorF ? ' selected' : '') + '>' + esc(s.nome) + '</option>'; }).join('') + '</select><button class="btn ai-btn" type="button" data-kpi-rel title="A IA monta um relatório dos KPIs com os números do VISION">' + ic('ia') + 'Relatório de KPIs</button><button class="btn ai-btn" type="button" data-kpi-sug title="A IA sugere KPIs que faltam no planejamento">' + ic('ia') + 'Sugerir KPIs</button></div><div data-lista></div>';
     V.$$('[data-chips] [data-v]', c).forEach(function (b) { b.onclick = function () { filtro = b.dataset.v; V.$$('[data-chips] [data-v]', c).forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); desenha(); }; });
     c.querySelector('[data-setor]').onchange = function () { setorF = this.value; desenha(); };
+    c.querySelector('[data-kpi-rel]').onclick = function () { ES.relatorioKpisIA(setorF); };
+    c.querySelector('[data-kpi-sug]').onclick = function () { ES.sugerirKpisIA(setorF); };
     desenha();
   }
 
