@@ -29,6 +29,8 @@
   ES.podeEditar = function () { return V.ehGestor(); };
   ES.podeMedir = function (k) { return !!k && (V.ehGestor() || k.responsavelId === V.eu.id); };
   var E = function () { return ES.dados() || ES.vazio(); };
+  ES.numEixo = function (ex) { var i = ex ? E().eixos.indexOf(ex) : -1; return i >= 0 ? i + 1 : ''; };
+  ES.nomeEixo = function (ex) { if (!ex) return ''; var n = ES.numEixo(ex); return (n ? n + '. ' : '') + ex.nome; };
   ES.eixo = function (id) { return E().eixos.find(function (x) { return x.id === id; }); };
   ES.objetivo = function (id) { return E().objetivos.find(function (x) { return x.id === id; }); };
   ES.setor = function (id) { return E().setores.find(function (x) { return x.id === id; }); };
@@ -162,7 +164,7 @@
     var raiz = no('plano', '', e.titulo || 'Planejamento Estratégico', [e.periodo.inicio ? V.data(e.periodo.inicio) : '', e.periodo.fim ? V.data(e.periodo.fim) : ''].filter(Boolean).join(' → '), '#10324B');
     var eixos = e.eixos.slice(); if (e.objetivos.some(function (o) { return !ES.eixo(o.eixoId); })) eixos.push({ id: '', nome: 'Sem eixo definido', cor: '#8A99A6' });
     eixos.filter(function (x) { return !f.eixo || x.id === f.eixo; }).forEach(function (ex) {
-      var ne = no('eixo', ex.id, ex.nome, '', ex.cor); raiz.filhos.push(ne);
+      var ne = no('eixo', ex.id, ES.nomeEixo(ex), '', ex.cor); raiz.filhos.push(ne);
       e.objetivos.filter(function (o) { return (o.eixoId || '') === ex.id || (!ex.id && !ES.eixo(o.eixoId)); }).sort(function (a, b) { return ES.PERSP.indexOf(persp(a.perspectiva)) - ES.PERSP.indexOf(persp(b.perspectiva)); }).forEach(function (o) {
         var fo = ES.objFarol(o), nobj = no('obj', o.id, o.nome, persp(o.perspectiva).nome, ex.cor, { farol: fo.cls }); ne.filhos.push(nobj);
         e.kpis.filter(function (k) { return k.objetivoId === o.id; }).forEach(function (k) {
@@ -244,7 +246,7 @@
           wm.columns = [{ width: 22 }].concat(eixosM.map(function () { return { width: 40 }; }));
           XV.faixa(wb, wm, eixosM.length + 1, 'Mapa estratégico (Balanced Scorecard)', (e.titulo || '') + ' · ' + XV.sub());
           var h0 = wm.getCell(4, 1); h0.value = 'PERSPECTIVA  ╲  EIXO'; cab(h0, C.marinho);
-          eixosM.forEach(function (ex, i2) { var h = wm.getCell(4, i2 + 2); h.value = ex.nome; cab(h, XV.argb(ex.cor)); });
+          eixosM.forEach(function (ex, i2) { var h = wm.getCell(4, i2 + 2); h.value = ES.nomeEixo(ex); cab(h, XV.argb(ex.cor)); });
           wm.getRow(4).height = 34;
           ES.PERSP.forEach(function (p, r) {
             var lin = 5 + r, pc = wm.getCell(lin, 1); pc.value = p.nome.toUpperCase(); pc.font = { bold: true, color: { argb: C.branco }, size: 11 }; pinta(pc, XV.argb(p.cor)); pc.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; pc.border = { bottom: { style: 'thick', color: { argb: C.branco } } };
@@ -350,7 +352,7 @@
     V.janela({ titulo: 'Conferir antes de aplicar', largo: true,
       corpo: '<div class="notice">' + ic('olho') + '<div>Origem: <b>' + esc(origem) + '</b>. ' + (atual ? 'Itens com o mesmo nome mantêm os vínculos com projetos e ações já feitos.' : '') + '</div></div>' +
         '<div class="estr-prev">' + linha('eixos', e.eixos.length) + linha('objetivos BSC', e.objetivos.length) + linha('setores', e.setores.length) + linha('KPIs', e.kpis.length) + linha('medições', e.kpis.reduce(function (a, k) { return a + (k.medicoes || []).length; }, 0)) + '</div>' +
-        '<div class="estr-prev-arv">' + e.eixos.map(function (x) { return '<div><b style="color:' + esc(x.cor) + '">■ ' + esc(x.nome) + '</b><ul>' + e.objetivos.filter(function (o) { return o.eixoId === x.id; }).map(function (o) { return '<li>' + esc(o.nome) + ' <small class="muted">(' + persp(o.perspectiva).curto + ')</small><ul>' + e.kpis.filter(function (k) { return k.objetivoId === o.id; }).map(function (k) { return '<li>' + esc(k.nome) + ' <small class="muted">meta ' + fmt(k.meta, k.unidade) + (ES.setorIn(e, k.setorId) ? ' · ' + esc(ES.setorIn(e, k.setorId).nome) : '') + '</small></li>'; }).join('') + '</ul></li>'; }).join('') + '</ul></div>'; }).join('') +
+        '<div class="estr-prev-arv">' + e.eixos.map(function (x, i) { return '<div><b style="color:' + esc(x.cor) + '">■ ' + (i + 1) + '. ' + esc(x.nome) + '</b><ul>' + e.objetivos.filter(function (o) { return o.eixoId === x.id; }).map(function (o) { return '<li>' + esc(o.nome) + ' <small class="muted">(' + persp(o.perspectiva).curto + ')</small><ul>' + e.kpis.filter(function (k) { return k.objetivoId === o.id; }).map(function (k) { return '<li>' + esc(k.nome) + ' <small class="muted">meta ' + fmt(k.meta, k.unidade) + (ES.setorIn(e, k.setorId) ? ' · ' + esc(ES.setorIn(e, k.setorId).nome) : '') + '</small></li>'; }).join('') + '</ul></li>'; }).join('') + '</ul></div>'; }).join('') +
         (e.objetivos.some(function (o) { return !o.eixoId; }) ? '<div><b>Sem eixo</b><ul>' + e.objetivos.filter(function (o) { return !o.eixoId; }).map(function (o) { return '<li>' + esc(o.nome) + '</li>'; }).join('') + '</ul></div>' : '') + '</div>',
       rodape: '<button class="btn" data-n>Cancelar</button><button class="btn gold" data-s>' + ic('check') + (atual ? 'Substituir o planejamento' : 'Aplicar') + '</button>',
       aoAbrir: function (el, fechar) {
@@ -505,7 +507,7 @@
     var e = E(), ex = ES.eixo(id); if (!ex) return;
     var obs = e.objetivos.filter(function (o) { return o.eixoId === id; }).sort(function (a, b) { return ES.PERSP.indexOf(persp(a.perspectiva)) - ES.PERSP.indexOf(persp(b.perspectiva)); });
     var ks = e.kpis.filter(function (k) { return obs.some(function (o) { return o.id === k.objetivoId; }); }), fs = ks.map(ES.farol), q = function (c) { return fs.filter(function (f) { return f.cls === c; }).length; };
-    V.janela({ titulo: ex.nome, largo: true,
+    V.janela({ titulo: 'Eixo ' + ES.numEixo(ex) + ' — ' + ex.nome, largo: true,
       corpo: (ex.descricao ? '<p class="muted" style="margin-top:0">' + esc(ex.descricao) + '</p>' : '') +
         '<div class="estr-eixo-res"><span>' + bola('ok') + q('ok') + ' no alvo</span><span>' + bola('warn') + q('warn') + ' em atenção</span><span>' + bola('bad') + q('bad') + ' fora da meta</span><span>' + bola('none') + q('none') + ' sem medição</span></div>' +
         (obs.length ? obs.map(function (o) {
@@ -516,7 +518,7 @@
               return '<tr class="clicavel" data-k="' + k.id + '"><td>' + bola(f.cls, f.nome) + '</td><td><b>' + esc(k.nome) + '</b><div class="t-sub">' + esc(f.nome) + '</div></td><td><small>' + esc((ES.setor(k.setorId) || {}).nome || '—') + '<br><span class="muted">' + esc(V.nome(k.responsavelId)) + '</span></small></td><td class="num">' + (f.ultimo ? fmt(f.ultimo.valor, k.unidade) + '<div class="t-sub">' + esc(f.ultimo.periodo) + '</div>' : '—') + '</td><td class="num">' + fmt(num(k.meta), k.unidade) + '</td><td style="min-width:100px">' + (f.ating != null ? '<div class="progress"><i style="width:' + Math.min(100, f.ating) + '%;background:' + COR_FAROL[f.cls] + '"></i></div><small class="num">' + f.ating + '%</small>' : '—') + '</td><td>' + sparkline(k) + '</td></tr>';
             }).join('') + '</tbody></table></div>' : '<small class="muted">Objetivo sem KPI.</small>') + '</div>';
         }).join('') : '<div class="empty">Este eixo ainda não tem objetivos.</div>'),
-      rodape: '<a class="btn" href="#/estrategia?aba=kpis" data-f>' + ic('grafico') + 'KPIs por setor</a><a class="btn" href="#/estrategia?aba=fluxo&eixo=' + esc(id) + '" data-f>' + ic('lista') + 'Desdobramento do eixo</a>',
+      rodape: (V.W5H2 ? V.W5H2.icone('eixo', id, true) : '') + '<a class="btn" href="#/estrategia?aba=kpis" data-f>' + ic('grafico') + 'KPIs por setor</a><a class="btn" href="#/estrategia?aba=fluxo&eixo=' + esc(id) + '" data-f>' + ic('lista') + 'Desdobramento do eixo</a>',
       aoAbrir: function (el, fechar) { V.$$('[data-f]', el).forEach(function (a) { a.addEventListener('click', fechar); }); V.$$('[data-k]', el).forEach(function (tr) { tr.onclick = function () { fechar(); ES.detalheKpi(tr.dataset.k); }; }); } });
   };
   /* clique no setor: KPIs do setor com farol, último valor, meta e tendência */
@@ -557,7 +559,7 @@
     var marc = d.kpiIds || [];
     return '<details class="estr-campo"' + (marc.length ? '' : ' open') + '><summary>' + ic('alvo') + 'Alinhamento estratégico <small class="muted">— KPIs que este projeto move (' + marc.length + ')</small></summary><div class="estr-campo-l">' + e.eixos.concat([{ id: '', nome: 'Sem eixo', cor: '#8A99A6' }]).map(function (ex) {
       var obs = e.objetivos.filter(function (o) { return (o.eixoId || '') === ex.id; }); var ks = e.kpis.filter(function (k) { return obs.some(function (o) { return o.id === k.objetivoId; }); }); if (!ks.length) return '';
-      return '<div><b style="color:' + esc(ex.cor) + '">■ ' + esc(ex.nome) + '</b>' + ks.map(function (k) { return '<label class="row" style="gap:8px;padding:2px 6px"><input type="checkbox" name="kpiIds" value="' + k.id + '"' + (marc.indexOf(k.id) >= 0 ? ' checked' : '') + '>' + esc(k.nome) + ' <small class="muted">' + esc((ES.setor(k.setorId) || {}).nome || '') + '</small></label>'; }).join('') + '</div>';
+      return '<div><b style="color:' + esc(ex.cor) + '">■ ' + esc(ES.nomeEixo(ex)) + '</b>' + ks.map(function (k) { return '<label class="row" style="gap:8px;padding:2px 6px"><input type="checkbox" name="kpiIds" value="' + k.id + '"' + (marc.indexOf(k.id) >= 0 ? ' checked' : '') + '>' + esc(k.nome) + ' <small class="muted">' + esc((ES.setor(k.setorId) || {}).nome || '') + '</small></label>'; }).join('') + '</div>';
     }).join('') + '</div></details>';
   };
   ES.lerProjeto = function (el, o) { if (el.querySelector('[name="kpiIds"]')) o.kpiIds = V.$$('[name="kpiIds"]:checked', el).map(function (c) { return c.value; }); };
@@ -578,7 +580,7 @@
     var eixos = uniq(ks.map(function (k) { return (ES.eixoDoKpi(k) || { id: '' }).id; }));
     return '<div class="card estr-proj s12"><h2>' + ic('alvo') + 'Alinhamento estratégico <small class="muted">— projeto dividido por eixo</small><span class="spacer"></span><a class="btn sm" href="#/estrategia?aba=fluxo">' + ic('lista', 'ic-sm') + 'Ver desdobramento</a></h2><div class="estr-eixos-proj">' + eixos.map(function (eid) {
       var ex = ES.eixo(eid) || { nome: 'Sem eixo', cor: '#8A99A6' }, kk = ks.filter(function (k) { return ((ES.eixoDoKpi(k) || {}).id || '') === eid; });
-      return '<div class="estr-ep" style="--cor:' + esc(ex.cor) + '"><div class="estr-ep-h">' + esc(ex.nome) + '</div>' + kk.map(function (k) {
+      return '<div class="estr-ep" style="--cor:' + esc(ex.cor) + '"><div class="estr-ep-h">' + esc(ES.nomeEixo(ex)) + '</div>' + kk.map(function (k) {
         var f = ES.farol(k), o = ES.objetivo(k.objetivoId), lista = grupos[k.id] || [];
         return '<div class="estr-ep-k"><div class="row" style="gap:6px;flex-wrap:nowrap">' + bola(f.cls, f.nome) + '<a href="#" data-fx-kpi="' + k.id + '"><b>' + esc(k.nome) + '</b></a></div><small class="muted">' + (o ? esc(persp(o.perspectiva).curto) + ' · ' + esc(o.nome) : '') + ' · ' + (f.ultimo ? fmt(f.ultimo.valor, k.unidade) : '—') + ' / meta ' + fmt(num(k.meta), k.unidade) + '</small>' +
           (lista.length ? '<ul>' + lista.map(function (t) { return '<li data-tarefa="' + t.id + '"><i class="pt" style="background:' + (COR_SIT[V.situacao(t).id] || '#8A99A6') + '"></i>' + esc(t.titulo) + '</li>'; }).join('') + '</ul>' : '<small class="muted">Nenhuma ação ainda.</small>') + '</div>';
@@ -638,7 +640,7 @@
       '<h2 class="sec-title">' + ic('hierarquia') + 'Eixos estratégicos</h2>' + '<div class="estr-leg"><span class="estr-leg-t">Barra colorida = farol dos KPIs do eixo:</span>' + [['ok', 'no alvo (meta atingida)'], ['warn', 'atenção (até 10% da meta)'], ['bad', 'fora da meta'], ['none', 'sem medição']].map(function (x) { return '<span><i style="background:' + COR_FAROL[x[0]] + '"></i>' + x[1] + '</span>'; }).join('') + '<span class="estr-leg-t" style="margin-left:8px">Barra dourada = % concluído do projeto</span></div>' + '<div class="estr-eixos">' + e.eixos.map(function (ex) {
         var obs = e.objetivos.filter(function (o) { return o.eixoId === ex.id; }), ks = e.kpis.filter(function (k) { return obs.some(function (o) { return o.id === k.objetivoId; }); }), ps = V.projetosVisiveis().filter(function (p) { return ES.kpisDoProjeto(p).some(function (k) { return ks.indexOf(k) >= 0; }); });
         var ff = ks.map(ES.farol), barra = ['ok', 'warn', 'bad', 'none'].map(function (cl) { var q = ff.filter(function (f) { return f.cls === cl; }).length; return q ? '<i style="flex:' + q + ';background:' + COR_FAROL[cl] + '" title="' + q + ' KPI(s) ' + ({ ok: 'no alvo', warn: 'em atenção', bad: 'fora da meta', none: 'sem medição' })[cl] + '"></i>' : ''; }).join('');
-        return '<div class="card estr-eixo" data-eixo="' + ex.id + '" tabindex="0" role="button" title="Ver os KPIs deste eixo" style="--cor:' + esc(ex.cor) + '"><h3>' + esc(ex.nome) + '</h3>' + (ex.descricao ? '<p class="muted">' + esc(ex.descricao) + '</p>' : '') + '<div class="estr-nums"><span><b>' + obs.length + '</b> objetivos</span><span><b>' + ks.length + '</b> KPIs</span><span><b>' + ps.length + '</b> projetos</span></div><div class="estr-farolbar">' + barra + '</div>' +
+        return '<div class="card estr-eixo" data-eixo="' + ex.id + '" tabindex="0" role="button" title="Ver os KPIs deste eixo" style="--cor:' + esc(ex.cor) + '"><div class="row estr-eixo-top"><span class="estr-eixo-n">Eixo ' + ES.numEixo(ex) + '</span><span class="spacer"></span>' + (V.W5H2 ? V.W5H2.icone('eixo', ex.id) : '') + '</div><h3>' + esc(ex.nome) + '</h3>' + (ex.descricao ? '<p class="muted">' + esc(ex.descricao) + '</p>' : '') + '<div class="estr-nums"><span><b>' + obs.length + '</b> objetivos</span><span><b>' + ks.length + '</b> KPIs</span><span><b>' + ps.length + '</b> projetos</span></div><div class="estr-farolbar">' + barra + '</div>' +
           (ps.length ? '<ul class="estr-projs">' + ps.map(function (p) { var pr = V.progressoProjeto(p.id); return '<li><span class="row" style="gap:6px"><a href="#/projetos/' + p.id + '">' + esc(p.nome) + '</a><span class="spacer"></span><small class="num muted">' + pr + '% concluído</small></span>' + V.barra(pr) + '</li>'; }).join('') + '</ul>' : '<small class="muted">Nenhum projeto ligado a este eixo.</small>') + '<span class="estr-eixo-ver">' + ic('grafico', 'ic-sm') + 'Ver os ' + ks.length + ' KPIs do eixo ›</span></div>';
       }).join('') + '</div>' +
       '<h2 class="sec-title">' + ic('alerta') + 'Pendências de alinhamento' + (ES.podeEditar() && (a.projSemKpi.length || a.acSem.length) ? '<span class="spacer"></span><button class="btn ai-btn sm" data-alinhar>' + ic('ia', 'ic-sm') + 'Alinhar com IA</button>' : '') + '</h2>' +
@@ -662,7 +664,7 @@
 
   function mapa(c) {
     var e = E();
-    c.innerHTML = '<div class="estr-legenda">' + e.eixos.map(function (x) { return '<span><i style="background:' + esc(x.cor) + '"></i>' + esc(x.nome) + '</span>'; }).join('') + '<span class="muted" style="margin-left:auto">Bolinha: farol dos KPIs · clique para ver KPIs e causa → efeito</span></div>' +
+    c.innerHTML = '<div class="estr-legenda">' + e.eixos.map(function (x) { return '<span><i style="background:' + esc(x.cor) + '"></i>' + esc(ES.nomeEixo(x)) + '</span>'; }).join('') + '<span class="muted" style="margin-left:auto">Bolinha: farol dos KPIs · clique para ver KPIs e causa → efeito</span></div>' +
       '<div class="estr-mapa">' + ES.PERSP.map(function (p) {
         var obs = e.objetivos.filter(function (o) { return o.perspectiva === p.id; }).sort(function (a, b) { return e.eixos.indexOf(ES.eixo(a.eixoId)) - e.eixos.indexOf(ES.eixo(b.eixoId)); });
         return '<div class="estr-persp" style="--pc:' + p.cor + '"><div class="estr-persp-n">' + ic(p.ic, 'ic-sm') + '<span>' + esc(p.nome) + '</span></div><div class="estr-objs">' + (obs.length ? obs.map(function (o) {
@@ -698,7 +700,7 @@
   function fluxo(c, params) {
     var e = E(), f = { eixo: params.eixo || '' };
     c.innerHTML = '<div class="card estr-xl"><div>' + ic('planilha') + '</div><div style="flex:1"><b>Fluxograma em Excel</b><br><small class="muted">Planejamento → eixos → objetivos BSC → KPIs por setor → projetos → ações, desenhado em caixas coloridas, mais as abas Mapa BSC, Painel de KPIs, Projetos e Ações.</small></div><button class="btn gold" data-xl2>' + ic('baixar') + 'Baixar Excel</button></div>' +
-      '<div class="row" style="gap:8px;margin:14px 0 10px"><select class="input" data-eixo style="width:auto"><option value="">Todos os eixos</option>' + e.eixos.map(function (x) { return '<option value="' + x.id + '"' + (x.id === f.eixo ? ' selected' : '') + '>' + esc(x.nome) + '</option>'; }).join('') + '</select></div><div data-desd></div>';
+      '<div class="row" style="gap:8px;margin:14px 0 10px"><select class="input" data-eixo style="width:auto"><option value="">Todos os eixos</option>' + e.eixos.map(function (x) { return '<option value="' + x.id + '"' + (x.id === f.eixo ? ' selected' : '') + '>' + esc(ES.nomeEixo(x)) + '</option>'; }).join('') + '</select></div><div data-desd></div>';
     var box = c.querySelector('[data-desd]');
     function desenha() {
       var arv = ES.arvore({ eixo: f.eixo, maxAcoes: 999 });
@@ -730,7 +732,7 @@
     };
     c.innerHTML = (ed ? '' : '<div class="notice">' + ic('olho') + '<div>Somente o Diretor altera a estrutura. O responsável por um KPI lança as medições dele na aba KPIs por setor.</div></div>') +
       '<div class="card estr-bloco"><h3>Identidade<span class="spacer"></span>' + (ed ? '<button class="btn sm" data-ident>' + ic('editar', 'ic-sm') + 'Editar</button>' : '') + '</h3><p style="margin:0"><b>' + esc(e.titulo) + '</b>' + (e.periodo.inicio ? ' · ' + V.data(e.periodo.inicio) + ' a ' + V.data(e.periodo.fim) : '') + '</p></div>' +
-      '<div class="grid g2">' + bloco('eixo', '1. Eixos estratégicos', e.eixos, function (x) { return ['<i class="pt" style="background:' + esc(x.cor) + '"></i><b>' + esc(x.nome) + '</b>', '<small class="muted">' + e.objetivos.filter(function (o) { return o.eixoId === x.id; }).length + ' objetivo(s)</small>']; }) +
+      '<div class="grid g2">' + bloco('eixo', '1. Eixos estratégicos', e.eixos, function (x) { return ['<i class="pt" style="background:' + esc(x.cor) + '"></i><b>' + esc(ES.nomeEixo(x)) + '</b>', '<small class="muted">' + e.objetivos.filter(function (o) { return o.eixoId === x.id; }).length + ' objetivo(s)</small>']; }) +
       bloco('setor', '3. Setores', e.setores, function (x) { return ['<b>' + esc(x.nome) + '</b>', '<small class="muted">' + esc(x.responsavelId ? V.nome(x.responsavelId) : 'sem responsável') + '</small>', '<small class="muted">' + e.kpis.filter(function (k) { return k.setorId === x.id; }).length + ' KPI(s)</small>']; }) + '</div>' +
       bloco('objetivo', '2. Objetivos estratégicos (BSC)', e.objetivos.slice().sort(function (a, b) { return ES.PERSP.indexOf(persp(a.perspectiva)) - ES.PERSP.indexOf(persp(b.perspectiva)); }), function (x) { return ['<span class="badge" style="background:' + persp(x.perspectiva).cor + ';color:#fff">' + esc(persp(x.perspectiva).curto) + '</span>', '<b>' + esc(x.nome) + '</b>', '<small class="muted">' + esc((ES.eixo(x.eixoId) || {}).nome || 'sem eixo') + '</small>']; }) +
       bloco('kpi', '4. KPIs', e.kpis, function (x) { return ['<b>' + esc(x.nome) + '</b>', '<small>' + esc((ES.objetivo(x.objetivoId) || {}).nome || '—') + '</small>', '<small class="muted">' + esc((ES.setor(x.setorId) || {}).nome || '—') + '</small>', '<small class="num">meta ' + fmt(num(x.meta), x.unidade) + '</small>']; }) +

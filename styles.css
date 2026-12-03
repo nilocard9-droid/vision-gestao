@@ -1,4 +1,4 @@
-/* VISION — estilos. Paleta da logo VISION (azul-marinho metálico + dourado escovado). */
+/* VISION — estilos. Paleta da logo VISION (azul-marinho metálico + dourado escovado), mesma linguagem visual do Escores UHSF. */
 
 @font-face { font-family: "Public Sans"; font-style: normal; font-weight: 400 700; font-display: swap;
   src: url(fonts/public-sans-latin-ext.woff2) format("woff2");
@@ -982,3 +982,8 @@ tr.clicavel { cursor: pointer; } tr.clicavel:hover td { background: var(--surfac
 .kcol:not(:has(.kcard)) { min-height: 0; padding: 6px 10px; opacity: .7; } /* sem ações: faixa contraída, só o título (ainda recebe cartão arrastado) */
 .kcol:not(:has(.kcard)) h3 { margin: 0 4px; }
 .kcol.over:not(:has(.kcard)) { min-height: 70px; opacity: 1; }
+
+/* eixos numerados + 5W2H no cartão do eixo */
+.estr-eixo-top { gap: 6px; margin-bottom: 2px; }
+.estr-eixo-n { font: 700 11.5px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
+.estr-eixo-n::before { content: ''; width: 9px; height: 9px; border-radius: 3px; background: var(--cor, var(--ouro)); }
