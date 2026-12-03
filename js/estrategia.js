@@ -507,6 +507,26 @@
       rodape: '<a class="btn" href="#/estrategia?aba=kpis" data-f>' + ic('grafico') + 'KPIs por setor</a><a class="btn" href="#/estrategia?aba=fluxo&eixo=' + esc(id) + '" data-f>' + ic('lista') + 'Desdobramento do eixo</a>',
       aoAbrir: function (el, fechar) { V.$$('[data-f]', el).forEach(function (a) { a.addEventListener('click', fechar); }); V.$$('[data-k]', el).forEach(function (tr) { tr.onclick = function () { fechar(); ES.detalheKpi(tr.dataset.k); }; }); } });
   };
+  /* clique no setor: KPIs do setor com farol, último valor, meta e tendência */
+  ES.detalheSetor = function (id) {
+    var e = E(), st = ES.setor(id); if (!st) return;
+    var ks = e.kpis.filter(function (k) { return k.setorId === id; }), fs = ks.map(ES.farol), q = function (c) { return fs.filter(function (f) { return f.cls === c; }).length; };
+    V.janela({ titulo: st.nome, largo: true,
+      corpo: '<p class="muted" style="margin-top:0">Responsável pelo setor: <b>' + esc(st.responsavelId ? V.nome(st.responsavelId) : 'sem responsável') + '</b> · ' + ks.length + ' KPI(s)</p>' +
+        (ks.length ? '<div class="estr-eixo-res"><span>' + bola('ok') + q('ok') + ' no alvo</span><span>' + bola('warn') + q('warn') + ' em atenção</span><span>' + bola('bad') + q('bad') + ' fora da meta</span><span>' + bola('none') + q('none') + ' sem medição</span></div>' +
+          '<div class="table-wrap"><table class="tb"><thead><tr><th></th><th>KPI</th><th>Objetivo · eixo</th><th>Responsável</th><th>Último</th><th>Meta</th><th>Atingimento</th><th>Tendência</th></tr></thead><tbody>' + ks.map(function (k) {
+            var f = ES.farol(k), o = ES.objetivo(k.objetivoId), ex = ES.eixoDoKpi(k);
+            return '<tr class="clicavel" data-k="' + k.id + '"><td>' + bola(f.cls, f.nome) + '</td><td><b>' + esc(k.nome) + '</b><div class="t-sub">' + esc(f.nome) + '</div></td><td><small>' + esc((o || {}).nome || '—') + (ex ? '<br><span class="muted"><i class="pt" style="background:' + esc(ex.cor) + '"></i>' + esc(ex.nome) + '</span>' : '') + '</small></td><td><small>' + esc(V.nome(k.responsavelId)) + '</small></td>' +
+              '<td class="num">' + (f.ultimo ? fmt(f.ultimo.valor, k.unidade) + '<div class="t-sub">' + esc(f.ultimo.periodo) + '</div>' : '—') + '</td><td class="num">' + fmt(num(k.meta), k.unidade) + '</td>' +
+              '<td style="min-width:100px">' + (f.ating != null ? '<div class="progress"><i style="width:' + Math.min(100, f.ating) + '%;background:' + COR_FAROL[f.cls] + '"></i></div><small class="num">' + f.ating + '%</small>' : '—') + '</td><td>' + sparkline(k) + '</td></tr>';
+          }).join('') + '</tbody></table></div>' : '<div class="empty">' + ic('grafico') + 'Este setor ainda não tem KPI.</div>'),
+      rodape: (ES.podeEditar() ? '<button class="btn" data-e>' + ic('editar') + 'Editar setor</button>' : '') + '<a class="btn" href="#/estrategia?aba=kpis" data-f>' + ic('grafico') + 'KPIs por setor</a>',
+      aoAbrir: function (el, fechar) {
+        V.$$('[data-f]', el).forEach(function (a) { a.addEventListener('click', fechar); });
+        V.$$('[data-k]', el).forEach(function (tr) { tr.onclick = function () { fechar(); ES.detalheKpi(tr.dataset.k); }; });
+        var ed = el.querySelector('[data-e]'); if (ed) ed.onclick = function () { fechar(); ES.editar('setor', st); };
+      } });
+  };
   ES.detalheKpi = function (id) {
     var k = ES.kpi(id); if (!k) return; var f = ES.farol(k), o = ES.objetivo(k.objetivoId), ps = ES.projetosDoKpi(k), acs = V.tarefasVisiveis().filter(function (t) { return ES.kpiDaAcao(t) === k; });
     V.janela({ titulo: k.nome, largo: true,
@@ -692,7 +712,7 @@
     var e = E(), ed = ES.podeEditar();
     var bloco = function (tipo, titulo, lista, colunas) {
       return '<div class="card estr-bloco"><h3>' + titulo + ' <span class="muted">(' + lista.length + ')</span><span class="spacer"></span>' + (ed ? '<button class="btn sm primary" data-novo="' + tipo + '">' + ic('mais', 'ic-sm') + 'Adicionar</button>' : '') + '</h3>' +
-        (lista.length ? '<div class="table-wrap"><table class="tb"><tbody>' + lista.map(function (x) { return '<tr' + (ed ? ' class="clicavel" data-ed="' + tipo + ':' + x.id + '"' : '') + '>' + colunas(x).map(function (v) { return '<td>' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '<small class="muted">Nada cadastrado.</small>') + '</div>';
+        (lista.length ? '<div class="table-wrap"><table class="tb"><tbody>' + lista.map(function (x) { return '<tr' + (tipo === 'setor' ? ' class="clicavel" data-setor="' + x.id + '" title="Ver os KPIs do setor"' : ed ? ' class="clicavel" data-ed="' + tipo + ':' + x.id + '"' : '') + '>' + colunas(x).map(function (v) { return '<td>' + v + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '<small class="muted">Nada cadastrado.</small>') + '</div>';
     };
     c.innerHTML = (ed ? '' : '<div class="notice">' + ic('olho') + '<div>Somente o Diretor altera a estrutura. O responsável por um KPI lança as medições dele na aba KPIs por setor.</div></div>') +
       '<div class="card estr-bloco"><h3>Identidade<span class="spacer"></span>' + (ed ? '<button class="btn sm" data-ident>' + ic('editar', 'ic-sm') + 'Editar</button>' : '') + '</h3><p style="margin:0"><b>' + esc(e.titulo) + '</b>' + (e.periodo.inicio ? ' · ' + V.data(e.periodo.inicio) + ' a ' + V.data(e.periodo.fim) : '') + '</p></div>' +
@@ -707,6 +727,7 @@
       V.$$('[data-ed]', c).forEach(function (r) { r.onclick = function () { var p = r.dataset.ed.split(':'), l = { eixo: 'eixos', objetivo: 'objetivos', setor: 'setores', kpi: 'kpis' }[p[0]]; ES.editar(p[0], e[l].find(function (x) { return x.id === p[1]; })); }; });
       c.querySelector('[data-alinhar2]').onclick = ES.alinharComIA;
     }
+    V.$$('[data-setor]', c).forEach(function (r) { r.onclick = function () { ES.detalheSetor(r.dataset.setor); }; });
     V.$$('[data-vinc]', c).forEach(function (b) { b.onclick = function () {
       var p = V.projeto(b.dataset.vinc);
       V.janela({ titulo: 'Alinhar: ' + p.nome, largo: true, corpo: ES.campoProjeto(p).replace('<details class="estr-campo"', '<details open class="estr-campo"'), rodape: '<button class="btn" data-n>Cancelar</button><button class="btn primary" data-s>' + ic('check') + 'Salvar</button>',
