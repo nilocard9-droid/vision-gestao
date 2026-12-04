@@ -50,7 +50,14 @@
 
     // gráficos
     var porStatus = V.STATUS.filter(function (s) { return s.id !== 'cancelada'; });
-    var gStatus = { tipo: 'rosca', centro: 'tarefas', rotulos: porStatus.map(function (s) { return s.nome; }), series: [{ nome: 'Ações', valores: porStatus.map(function (s) { return ts.filter(function (t) { return t.status === s.id; }).length; }), cores: ['#8A9BA8', '#2C6FA3', '#E0A526', '#2F8A5F'] }], links: porStatus.map(function (s) { return '#/tarefas?status=' + s.id; }) };
+    /* status das ações: as atrasadas saem do seu status e viram uma fatia própria (vermelha), antes de Concluída */
+    var ehAtras = function (t) { return t.status !== 'concluida' && t.status !== 'cancelada' && V.situacao(t).id === 'atrasada'; };
+    var stAb = porStatus.filter(function (s) { return s.id !== 'concluida'; }), stCo = porStatus.filter(function (s) { return s.id === 'concluida'; });
+    var CORES_ST = { afazer: '#8A9BA8', andamento: '#2C6FA3', aguardando: '#E0A526', concluida: '#2F8A5F' };
+    var gStatus = { tipo: 'rosca', vertical: true, centro: 'ações', rotulos: stAb.map(function (s) { return s.nome; }).concat(['Atrasada']).concat(stCo.map(function (s) { return s.nome; })),
+      series: [{ nome: 'Ações', valores: stAb.map(function (s) { return ts.filter(function (t) { return t.status === s.id && !ehAtras(t); }).length; }).concat([ts.filter(ehAtras).length]).concat(stCo.map(function (s) { return ts.filter(function (t) { return t.status === s.id; }).length; })),
+        cores: stAb.map(function (s) { return CORES_ST[s.id] || '#8A9BA8'; }).concat(['#E5534B']).concat(stCo.map(function (s) { return CORES_ST[s.id] || '#2F8A5F'; })) }], alerta: stAb.length,
+      links: stAb.map(function (s) { return '#/tarefas?status=' + s.id; }).concat(['#/tarefas?f=atrasada']).concat(stCo.map(function (s) { return '#/tarefas?status=' + s.id; })) };
     var pv = projs.slice(0, 8);
     var gProj = { tipo: 'empilhado', rotulos: pv.map(function (p) { return p.nome; }), series: [
       { nome: 'Concluídas', cor: '#2F8A5F', valores: pv.map(function (p) { return ts.filter(function (t) { return t.projetoId === p.id && t.status === 'concluida'; }).length; }) },
@@ -69,7 +76,7 @@
 
     function lista(arr, vazio) {
       if (!arr.length) return '<div class="empty">' + ic('check') + vazio + '</div>';
-      return '<div class="att-list">' + arr.slice(0, 8).map(function (t) { return '<div class="att" data-tarefa="' + t.id + '">' + V.avatar(t.responsavelId, 'sm') + '<div class="tt"><b>' + esc(t.titulo) + '</b><small>' + V.tagProjeto(t) + ' · ' + esc(V.nome(t.responsavelId)) + ' · prazo ' + V.data(t.prazo) + '</small></div>' + V.badgeSit(t) + '</div>'; }).join('') + '</div>';
+      return '<div class="att-list">' + arr.slice(0, 8).map(function (t) { var at = t.status !== 'concluida' && V.situacao(t).id === 'atrasada'; return '<div class="att' + (at ? ' att-atrasada' : '') + '" data-tarefa="' + t.id + '">' + V.avatar(t.responsavelId, 'sm') + '<div class="tt"><b>' + esc(t.titulo) + '</b><small>' + V.tagProjeto(t) + ' · ' + esc(V.nome(t.responsavelId)) + ' · ' + (at ? '<span class="prazo-atrasado">prazo ' + V.data(t.prazo) + ' · atrasada</span>' : 'prazo ' + V.data(t.prazo)) + '</small></div>' + V.badgeSit(t) + '</div>'; }).join('') + '</div>';
     }
     main.insertAdjacentHTML('beforeend',
       '<div class="row" style="margin-bottom:14px"><p class="page-intro" style="margin:0;flex:1">Olá, <b>' + esc(V.eu.nome.split(' ')[0]) + '</b>. ' + esc(visao) + ' — ' + V.data(V.iso()) + '.</p>' +
@@ -82,7 +89,7 @@
       '<a class="card kpi lift" href="#/tarefas?f=parada" style="text-decoration:none" title="Ações abertas sem registro de andamento recente"><div class="lbl">' + ic('sino') + 'Sem atualização</div><div class="val num" style="color:var(--late)">' + paradas.length + '</div><div class="sub">sem registro há ' + cfg.diasSemAtualizacao + '+ dias</div></a>' +
       '<a class="card kpi lift ok" href="#/tarefas?f=concluidas" style="text-decoration:none" title="Percentual das ações (exceto canceladas) já concluídas"><div class="lbl">' + ic('check') + 'Concluídas</div><div class="val num">' + taxa + '%</div><div class="sub">' + concl.length + ' de ' + ts.filter(function (t) { return t.status !== 'cancelada'; }).length + ' ações</div></a></div>' +
       '<div class="dash" style="margin-top:14px">' +
-      '<div class="card s5"><h2>' + ic('alvo') + 'Status das ações</h2>' + V.grafico(gStatus) + '</div>' +
+      '<div class="card s5 card-status"><h2>' + ic('alvo') + 'Status das ações</h2>' + V.grafico(gStatus) + '</div>' +
       '<div class="card s7"><div class="card-head"><h2>' + ic('alerta') + 'Precisam de atenção</h2><a class="btn sm" href="#/cobrancas">' + ic('sino') + 'Cobranças</a></div>' + lista(atencao, 'Nada pendente. Tudo em dia!') + '</div>' +
       '<div class="card s7"><h2>' + ic('projetos') + 'Andamento por projeto</h2>' + (pv.length ? V.grafico(gProj) : '<div class="empty">Sem projetos ativos.</div>') + '</div>' +
       '<div class="card s5"><h2>' + ic('grafico') + 'Entregas por semana</h2>' + V.grafico(gSem) + '</div>' +
@@ -691,7 +698,7 @@
         var NIV = [['ti', 'TI — administração do sistema', 'TI', function (u) { return u.papel === 'admin'; }, V.PAPEIS.admin], ['dir', 'Direção — 100% de acesso (Presidente, Superintendente, Diretor Executivo, Controladoria)', 'Direção', function (u) { return u.papel === 'gestor'; }, V.PAPEIS.gestor], ['coordenador', 'Gerentes', 'Gerente', function (u) { return u.papel === 'coordenador'; }, V.PAPEIS.coordenador], ['colaborador', 'Colaboradores', 'Colaborador', function (u) { return u.papel === 'colaborador'; }, V.PAPEIS.colaborador]];
         var cartao = function (u) {
           var nivel = u.papel === 'admin' && !(u.global && V.modoDemo) ? 'TI' : V.nivelNome(u);
-          return '<div class="niv-card" data-user="' + u.id + '" style="cursor:' + (podeCad ? 'pointer' : 'default') + '">' + V.avatar(u.id, 'sm') + '<b>' + esc(u.nome) + '</b><span class="niv-tag niv-t-' + u.papel + '">' + esc(nivel) + '</span></div>';
+          return '<div class="niv-card" data-user="' + u.id + '" style="cursor:' + (podeCad ? 'pointer' : 'default') + '">' + V.avatar(u.id, 'sm') + '<b>' + esc(u.nome) + '</b><span class="niv-tag niv-t-' + u.papel + '">' + esc(nivel) + '</span>' + (u.perfilSolicitado && u.perfilSolicitado !== u.papel && V.PAPEIS[u.perfilSolicitado] ? '<span class="badge b-warn" title="Perfil pedido no autocadastro: confirme ao editar">solicitou ' + esc((V.PERFIS_CAD || []).reduce(function (r, y) { return y[0] === u.perfilSolicitado ? y[1] : r; }, V.PAPEIS[u.perfilSolicitado].nome)) + '</span>' : '') + '</div>';
         };
         c.innerHTML = '<p class="page-intro">Equipe por nível de acesso. Direção (Presidente, Superintendente, Diretor Executivo e Controladoria) tem 100% de acesso; gerentes, os seus projetos e ações, criando projetos com o aval da direção; colaboradores, os seus projetos e ações, sem criar projetos.' + (podeCad ? ' Clique em uma pessoa para editar.' : '') + '</p>' +
           NIV.map(function (n) {
@@ -701,7 +708,7 @@
           }).join('');
       } else {
         c.innerHTML = '<div class="table-wrap"><table class="tb"><thead><tr><th>Pessoa</th><th>Nível de acesso</th><th>Setor</th><th>Chefe imediato</th><th>Abertas</th><th>Atrasadas</th></tr></thead><tbody>' + users.map(function (u) {
-          var k = carga(u.id); return '<tr data-user="' + u.id + '"><td><div class="row" style="flex-wrap:nowrap">' + V.avatar(u.id, 'sm') + '<div><div class="t-title">' + esc(u.nome) + '</div><div class="t-sub">' + esc(u.cargo || '') + ' · ' + esc(u.email || 'sem e-mail') + '</div></div></div></td><td><span class="badge ' + (u.papel === 'admin' || u.papel === 'gestor' ? 'b-gold' : u.papel === 'coordenador' ? 'b-info' : '') + '">N' + V.PAPEIS[u.papel].nivel + ' · ' + esc(V.nivelNome(u)) + '</span></td><td>' + esc(u.setor || '—') + '</td><td>' + esc(V.nome(u.chefeId)) + '</td><td class="num">' + k.a + '</td><td class="num">' + (k.x ? '<span class="badge b-bad">' + k.x + '</span>' : '0') + '</td></tr>';
+          var k = carga(u.id); return '<tr data-user="' + u.id + '"><td><div class="row" style="flex-wrap:nowrap">' + V.avatar(u.id, 'sm') + '<div><div class="t-title">' + esc(u.nome) + '</div><div class="t-sub">' + esc(u.cargo || '') + ' · ' + esc(u.email || 'sem e-mail') + '</div></div></div></td><td><span class="badge ' + (u.papel === 'admin' || u.papel === 'gestor' ? 'b-gold' : u.papel === 'coordenador' ? 'b-info' : '') + '">N' + V.PAPEIS[u.papel].nivel + ' · ' + esc(V.nivelNome(u)) + '</span>' + (u.perfilSolicitado && u.perfilSolicitado !== u.papel && V.PAPEIS[u.perfilSolicitado] ? ' <span class="badge b-warn" title="Perfil pedido no autocadastro: confirme em Editar">solicitou ' + esc((V.PERFIS_CAD || []).reduce(function (a, y) { return y[0] === u.perfilSolicitado ? y[1] : a; }, V.PAPEIS[u.perfilSolicitado].nome)) + '</span>' : '') + '</td><td>' + esc(u.setor || '—') + '</td><td>' + esc(V.nome(u.chefeId)) + '</td><td class="num">' + k.a + '</td><td class="num">' + (k.x ? '<span class="badge b-bad">' + k.x + '</span>' : '0') + '</td></tr>';
         }).join('') + '</tbody></table></div>';
       }
       V.$$('[data-user]', c).forEach(function (r) { r.onclick = function () { if (podeCad) T.formUsuario(r.dataset.user); else location.hash = '#/tarefas'; }; });

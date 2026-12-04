@@ -39,30 +39,43 @@
   }
 
   /* ================= cadastro na tela de entrada ================= */
+  /* perfil de acesso (o que a pessoa solicita) e cargos sugeridos para cada perfil */
+  var PERFIS_CAD = [
+    ['gestor', 'Diretor', ['Presidente', 'Superintendente', 'Diretor Executivo', 'Diretor Técnico', 'Controladoria']],
+    ['coordenador', 'Gerente', ['Gerente', 'Coordenador(a) de Enfermagem', 'Coordenador(a) do Pronto-Socorro', 'Coordenador(a) Administrativo', 'Supervisor(a)']],
+    ['colaborador', 'Colaborador', ['Enfermeiro(a)', 'Técnico(a) de Enfermagem', 'Médico(a)', 'Farmacêutico(a)', 'Assistente Administrativo', 'Analista']],
+    ['admin', 'TI', ['Analista de TI', 'Técnico(a) de Suporte', 'Coordenador(a) de TI']]
+  ];
+  V.PERFIS_CAD = PERFIS_CAD;
   function cadastro() {
     var setores = ((V.S.org || {}).setores || []).map(function (x) { return typeof x === 'string' ? x : (x && x.nome) || ''; }).filter(Boolean);
     V.janela({ titulo: 'Cadastro no VISION', semFoco: false,
       corpo: '<form data-cad class="grid" style="gap:12px"><p class="muted" style="margin:0">Preencha seus dados. O VISION gera uma <b>senha provisória</b> (vale 24 horas). No primeiro acesso você cria a sua <b>senha definitiva</b> (mínimo de 8 caracteres) e aceita o termo de ciência.</p>' +
         '<label class="field"><span>Nome completo *</span><input class="input" name="nome" autocomplete="name" required></label>' +
         '<label class="field"><span>E-mail institucional *</span><input class="input" type="email" name="email" autocomplete="email" required></label>' +
-        '<div class="grid g2"><label class="field"><span>Cargo</span><input class="input" name="cargo"></label>' +
-        '<label class="field"><span>Setor</span>' + (setores.length ? '<select class="input" name="setor"><option value="">— escolha —</option>' + setores.map(function (s) { return '<option>' + esc(s) + '</option>'; }).join('') + '</select>' : '<input class="input" name="setor">') + '</label></div>' +
-        '<small class="muted">Seu cadastro entra como <b>Colaborador</b>. A Direção ou a TI ajusta o seu nível de acesso e os seus projetos.</small></form>',
+        '<div class="grid g2"><label class="field"><span>Perfil de acesso *</span><select class="input" name="perfil" required><option value="">— escolha —</option>' + PERFIS_CAD.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join('') + '</select></label>' +
+        '<label class="field"><span>Cargo *</span><input class="input" name="cargo" list="cad-cargos" placeholder="escolha o perfil primeiro" required><datalist id="cad-cargos"></datalist></label></div>' +
+        '<label class="field"><span>Setor</span>' + (setores.length ? '<select class="input" name="setor"><option value="">— escolha —</option>' + setores.map(function (s) { return '<option>' + esc(s) + '</option>'; }).join('') + '</select>' : '<input class="input" name="setor">') + '</label>' +
+        '<small class="muted">O perfil escolhido é uma <b>solicitação</b>: você entra como <b>Colaborador</b> até a Direção ou a TI confirmar o seu nível de acesso.</small></form>',
       rodape: '<button class="btn" data-n>Cancelar</button><button class="btn primary" data-s>' + ic('check') + 'Gerar senha provisória</button>',
       aoAbrir: function (el, fechar) {
         var f = el.querySelector('[data-cad]'), bt = el.querySelector('[data-s]');
         el.querySelector('[data-n]').onclick = fechar;
+        var selP = f.querySelector('[name=perfil]'), inC = f.querySelector('[name=cargo]'), dl = f.querySelector('#cad-cargos');
+        selP.onchange = function () { var x = PERFIS_CAD.find(function (y) { return y[0] === selP.value; }); dl.innerHTML = x ? x[2].map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') : ''; inC.placeholder = x ? 'ex.: ' + x[2][0] : 'escolha o perfil primeiro'; };
         var enviar = function () {
-          var d = new FormData(f), o = { nome: String(d.get('nome') || '').trim().replace(/\s+/g, ' '), email: String(d.get('email') || '').trim().toLowerCase(), cargo: String(d.get('cargo') || '').trim(), setor: String(d.get('setor') || '').trim() };
+          var d = new FormData(f), o = { nome: String(d.get('nome') || '').trim().replace(/\s+/g, ' '), email: String(d.get('email') || '').trim().toLowerCase(), perfil: String(d.get('perfil') || ''), cargo: String(d.get('cargo') || '').trim(), setor: String(d.get('setor') || '').trim() };
           if (o.nome.length < 5 || o.nome.indexOf(' ') < 0) { V.toast('Informe nome e sobrenome.'); return; }
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email)) { V.toast('Informe um e-mail válido.'); return; }
+          if (!PERFIS_CAD.some(function (y) { return y[0] === o.perfil; })) { V.toast('Escolha o perfil de acesso.'); return; }
+          if (!o.cargo) { V.toast('Informe o cargo.'); return; }
           bt.disabled = true;
           var feito = function (r) { fechar(); V.registrar && V.eu && V.registrar('Autocadastro', o.nome); mostrarProvisoria(r.id, o.nome, r.senha, r.validade); };
           var erro = function (e) { bt.disabled = false; V.toast((e && e.message) || 'Não consegui cadastrar.'); };
           if (V.SRV && V.SRV.ativo) { V.SRV.cadastrar(o).then(feito, erro); return; }
           if (V.S.usuarios.some(function (u) { return String(u.email || '').toLowerCase() === o.email; })) { erro(new Error('Já existe cadastro com este e-mail. Entre pelo seu nome.')); return; }
           var senha = V.gerarProvisoria(), validade = new Date(Date.now() + 24 * 3600e3).toISOString();
-          var u = { id: V.uid(), nome: o.nome, email: o.email, cargo: o.cargo, setor: o.setor, papel: 'colaborador', chefeId: '', ativo: true, cor: '#164C72', criadoEm: new Date().toISOString(), senhaProvisoria: true, provisoriaAte: validade, credenciadoEm: null, autoCadastro: true };
+          var u = { id: V.uid(), nome: o.nome, email: o.email, cargo: o.cargo, setor: o.setor, papel: 'colaborador', perfilSolicitado: o.perfil, chefeId: '', ativo: true, cor: '#164C72', criadoEm: new Date().toISOString(), senhaProvisoria: true, provisoriaAte: validade, credenciadoEm: null, autoCadastro: true };
           V.definirSenha(u, senha).then(function () { V.S.usuarios.push(u); V.salvar(); feito({ id: u.id, senha: senha, validade: validade }); }, erro);
         };
         bt.onclick = enviar; f.onsubmit = function (e) { e.preventDefault(); enviar(); };
@@ -613,7 +626,7 @@
   function sairDemo() { try { if (V.PUBLICO) sessionStorage.setItem('vision-fora-demo', '1'); sessionStorage.removeItem('vision-modo'); sessionStorage.removeItem(SESSAO); } catch (e) { /* ok */ } location.hash = ''; location.reload(); }
   V.sairDemo = sairDemo;
 
-  var DEMO_VERSAO = 25; // muda quando a demonstração muda: a base de demonstração é recriada
+  var DEMO_VERSAO = 26; // muda quando a demonstração muda: a base de demonstração é recriada
   var demoReal = null;
   /* (conteúdo interno removido) */
   function demoPadrao() {

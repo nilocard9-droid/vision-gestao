@@ -393,6 +393,32 @@
   var tt;
   V.toast = function (msg) { var el = V.$('#toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(function () { el.classList.remove('show'); }, 3200); };
   var ultimaFechada = null;
+  /* pendência: na janela que abriu, o campo que falta pulsa em vermelho e ganha o selo "Pendência" (clique leva ao campo) */
+  V.marcarPendencia = function (achar, aoAchar) {
+    if (!achar) return; var t0 = Date.now();
+    (function tenta() {
+      var mr = document.getElementById('modal-root'), shs = mr ? mr.querySelectorAll('.sheet-root') : [], sh = shs[shs.length - 1];
+      var els = sh ? (typeof achar === 'function' ? achar(sh) : [].slice.call(sh.querySelectorAll(achar))).filter(Boolean) : [];
+      if (!els.length) { if (Date.now() - t0 < 2500) setTimeout(tenta, 80); return; }
+      if (aoAchar) aoAchar(sh);
+      els.forEach(function (x) {
+        var det = x.closest('details'); if (det) det.open = true;
+        var marca = x.tagName === 'DETAILS' ? x : x.matches('input[type=checkbox], input[type=radio]') ? (x.closest('label') || x) : x;
+        marca.classList.add('campo-pendente');
+        var w = x.tagName === 'DETAILS' ? x.querySelector('summary') : x.closest('.field') ? (x.closest('.field').querySelector(':scope > span') || x.closest('.field')) : x.matches('input[type=checkbox]') && det ? det.querySelector('summary') : null;
+        if (w && !w.querySelector('.selo-pend')) {
+          var b = document.createElement('span'); b.className = 'selo-pend'; b.setAttribute('role', 'button'); b.tabIndex = 0; b.title = 'Clique para ir ao campo que falta preencher'; b.textContent = '⚠ Pendência';
+          b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); var d2 = x.closest('details'); if (d2) d2.open = true; x.scrollIntoView({ block: 'center', behavior: 'smooth' }); try { x.focus({ preventScroll: true }); } catch (er) { /* ok */ } };
+          w.appendChild(b);
+        }
+        if (x.tagName !== 'DETAILS') {
+          var limpa = function () { if (x.type === 'checkbox' ? x.checked : String(x.value || '').trim()) marca.classList.remove('campo-pendente'); };
+          x.addEventListener('input', limpa); x.addEventListener('change', limpa);
+        } else x.addEventListener('change', function (e) { if (e.target.checked) x.classList.remove('campo-pendente'); });
+      });
+      els[0].scrollIntoView({ block: 'center' }); try { els[0].focus({ preventScroll: true }); } catch (e) { /* ok */ }
+    })();
+  };
   V.janela = function (opts) {
     /* opts: { titulo, corpo (html), rodape (html), tipo: 'modal'|'sheet', largo, aoAbrir(el, fechar), aoFechar } */
     var root = document.createElement('div'); root.className = 'sheet-root';

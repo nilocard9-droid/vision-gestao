@@ -447,30 +447,114 @@
   ES.resolverPendencia = function (pid, cid) {
     var p = V.projeto(pid); if (!p) return;
     var x = ES.checklistProjeto(p).find(function (y) { return y.id === cid; }) || {}, T = V.telas, volta = function () { V.rota(); };
+    /* só abre o editor para quem já pode editar aquilo na tela normal; os demais veem o projeto */
+    var livre = !!(V.eu && V.eu.global && V.modoDemo), ti = V.eu && V.eu.papel === 'admin' && !livre;
+    var podeProj = livre || (!ti && V.lideraProjeto(p) && !V.finalizado(p)), podeKpi = livre || ES.podeEditar();
+    var semDireito = function (quem) { V.toast('Pendência registrada. Quem completa: ' + quem + '.'); location.hash = '#/projetos/' + pid; };
+    if (['eixo', 'kpi', 'gestor', 'prazo', 'acoes', 'w5'].indexOf(cid) >= 0 && !podeProj) return semDireito('o gestor do projeto ou a Direção');
+    if ((cid === 'meta' || cid === 'medido') && !podeKpi) return semDireito('a Direção');
+    if (cid === 'selo' && !livre && !V.ehGestor()) return semDireito('a Direção');
+    if (['resp', 'prazoAcao', 'acaoKpi'].indexOf(cid) >= 0 && x.alvo && !livre) { var tq = V.tarefa ? V.tarefa(x.alvo) : V.S.tarefas.find(function (t) { return t.id === x.alvo; }); if (!tq || ti || !V.podeEditarTarefa(tq)) return semDireito('o responsável pela ação ou o gestor do projeto'); }
     var dica = { eixo: 'Marque os KPIs do projeto: o eixo vem do objetivo do KPI.', kpi: 'Marque os KPIs que o projeto movimenta.', gestor: 'Escolha o chefe (gestor) do projeto.', prazo: 'Preencha a data de término do projeto.', meta: 'Informe a meta numérica do KPI.', medido: 'Lance o valor medido do KPI.', acoes: 'Cadastre a primeira ação do projeto.', resp: 'Escolha o responsável pela ação.', prazoAcao: 'Defina a data limite da ação.', acaoKpi: 'Escolha o KPI que a ação movimenta.', w5: 'Complete os 7 campos do 5W2H do projeto.' }[cid];
     if (dica) V.toast('Falta completar: ' + dica);
-    if (cid === 'eixo' || cid === 'kpi' || cid === 'gestor' || cid === 'prazo') return T.formProjeto(pid);
-    if (cid === 'meta' && x.alvo) return ES.editar('kpi', ES.kpi(x.alvo));
-    if (cid === 'medido' && x.alvo) return ES.medir(ES.kpi(x.alvo), volta);
-    if (cid === 'acoes') return T.formTarefa({ projetoId: pid }, volta);
-    if ((cid === 'resp' || cid === 'prazoAcao' || cid === 'acaoKpi') && x.alvo) return T.formTarefa({ id: x.alvo }, volta);
+    var mk = function (k) { V.marcarPendencia(ES.SEL_PEND[k]); };
+    if (cid === 'eixo' || cid === 'kpi' || cid === 'gestor' || cid === 'prazo') { mk(cid); return T.formProjeto(pid); }
+    if (cid === 'meta' && x.alvo) { mk('meta'); return ES.editar('kpi', ES.kpi(x.alvo)); }
+    if (cid === 'medido' && x.alvo) { mk('medido'); return ES.medir(ES.kpi(x.alvo), volta); }
+    if (cid === 'acoes') { mk('acoes'); return T.formTarefa({ projetoId: pid }, volta); }
+    if ((cid === 'resp' || cid === 'prazoAcao' || cid === 'acaoKpi') && x.alvo) { mk(cid); return T.formTarefa({ id: x.alvo }, volta); }
     if (cid === 'atraso' && x.alvo) return T.abrirTarefa(x.alvo);
-    if (cid === 'w5' && V.W5H2) return V.W5H2.janela('projeto', pid);
+    if (cid === 'w5' && V.W5H2) { mk('w5'); return V.W5H2.janela('projeto', pid); }
     if (cid === 'selo') { location.hash = '#/aprovacoes'; return; }
-    if (cid === 'meta' || cid === 'medido') { V.toast('Falta completar: o projeto ainda não tem KPI — marque os KPIs do projeto.'); return T.formProjeto(pid); }
-    if (cid === 'resp' || cid === 'prazoAcao' || cid === 'acaoKpi') { V.toast('Falta completar: o projeto ainda não tem ações — cadastre a primeira.'); return T.formTarefa({ projetoId: pid }, volta); }
+    if (cid === 'meta' || cid === 'medido') { V.toast('Falta completar: o projeto ainda não tem KPI — marque os KPIs do projeto.'); mk('kpi'); return T.formProjeto(pid); }
+    if (cid === 'resp' || cid === 'prazoAcao' || cid === 'acaoKpi') { V.toast('Falta completar: o projeto ainda não tem ações — cadastre a primeira.'); mk('acoes'); return T.formTarefa({ projetoId: pid }, volta); }
     location.hash = '#/projetos/' + pid;
   };
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-resolver]'); if (!b || !V.eu) return;
     e.preventDefault(); e.stopPropagation(); var q = b.dataset.resolver.split('|'); ES.resolverPendencia(q[0], q[1]);
   }, true);
+  /* onde está o campo de cada pendência, dentro da janela que abre */
+  ES.SEL_PEND = {
+    eixo: function (sh) { return [sh.querySelector('details.estr-campo')]; }, kpi: function (sh) { return [sh.querySelector('details.estr-campo')]; },
+    gestor: '[name="chefeId"]', prazo: '[name="fim"]', meta: '[name="meta"]', medido: '[name="valor"]', acoes: '[name="titulo"]',
+    resp: '[name="responsavelId"]', prazoAcao: '[name="prazo"]', acaoKpi: '[name="kpiId"]',
+    w5: function (sh) { return [].slice.call(sh.querySelectorAll('textarea[name^="w_"]')).filter(function (t) { return !t.value.trim(); }); }
+  };
+  /* KPI sem projeto: abre um projeto do mesmo objetivo com o KPI a marcar; objetivo sem KPI: abre o cadastro de KPI já no objetivo */
+  ES.resolverKpiSemProjeto = function (kid) {
+    var k = ES.kpi(kid); if (!k) return;
+    var livre = !!(V.eu && V.eu.global && V.modoDemo), ti = V.eu && V.eu.papel === 'admin' && !livre;
+    var cand = V.projetosVisiveis().filter(function (p) { return (p.objetivoIds || []).indexOf(k.objetivoId) >= 0 && !V.finalizado(p) && (livre || (!ti && V.lideraProjeto(p))); })[0];
+    if (!cand) cand = V.projetosVisiveis().filter(function (p) { return ES.kpisDoProjeto(p).some(function (y) { return y.objetivoId === k.objetivoId; }) && !V.finalizado(p) && (livre || (!ti && V.lideraProjeto(p))); })[0];
+    if (!cand) { V.toast('Falta completar: ligar o KPI a um projeto. Nenhum projeto seu é do mesmo objetivo — abra o projeto certo e marque este KPI.'); return ES.detalheKpi(kid); }
+    V.toast('Falta completar: marque o KPI "' + k.nome + '" no projeto ' + cand.nome + '.');
+    V.marcarPendencia(function (sh) { return [sh.querySelector('input[name="kpiIds"][value="' + kid + '"]')]; });
+    V.telas.formProjeto(cand.id);
+  };
+  ES.resolverObjSemKpi = function (oid) {
+    if (!(ES.podeEditar() || (V.eu && V.eu.global && V.modoDemo))) { V.toast('Pendência registrada. Quem completa: a Direção.'); return; }
+    V.toast('Falta completar: cadastre o KPI que mede este objetivo.');
+    V.marcarPendencia('[name="nome"]', function (sh) { var s = sh.querySelector('[name="objetivoId"]'); if (s) s.value = oid; });
+    ES.editar('kpi');
+  };
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-kpi-pend], [data-obj-pend]'); if (!b || !V.eu) return;
+    e.preventDefault(); e.stopPropagation();
+    if (b.dataset.kpiPend) ES.resolverKpiSemProjeto(b.dataset.kpiPend); else ES.resolverObjSemKpi(b.dataset.objPend);
+  }, true);
+  /* ações com pendência de alinhamento (o que falta em cada uma) */
+  ES.acoesPendentes = function (p) {
+    return V.S.tarefas.filter(function (t) { return t.projetoId === p.id && t.status !== 'cancelada'; }).map(function (t) {
+      var f = [];
+      if (!t.responsavelId || !V.usuario(t.responsavelId)) f.push(['resp', 'sem responsável']);
+      if (!t.prazo) f.push(['prazoAcao', 'sem prazo']);
+      if (!ES.kpiDaAcao(t)) f.push(['acaoKpi', 'sem KPI']);
+      if (t.status !== 'concluida' && t.prazo && V.situacao(t).id === 'atrasada') f.push(['atraso', 'atrasada']);
+      return { t: t, f: f };
+    }).filter(function (x) { return x.f.length; });
+  };
+  ES.resolverAcao = function (tid, tipo) {
+    var t = V.S.tarefas.find(function (y) { return y.id === tid; }); if (!t) return;
+    var livre = !!(V.eu && V.eu.global && V.modoDemo), ti = V.eu && V.eu.papel === 'admin' && !livre;
+    if (tipo === 'atraso') return V.telas.abrirTarefa(tid);
+    if (!livre && (ti || !V.podeEditarTarefa(t))) { V.toast('Pendência registrada. Quem completa: o responsável pela ação ou o gestor do projeto.'); return V.telas.abrirTarefa(tid); }
+    V.toast('Falta completar: ' + ({ resp: 'escolha o responsável pela ação.', prazoAcao: 'defina a data limite da ação.', acaoKpi: 'escolha o KPI que a ação movimenta.' })[tipo]);
+    V.marcarPendencia(ES.SEL_PEND[tipo]);
+    V.telas.formTarefa({ id: tid }, function () { V.rota(); });
+  };
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-acao-pend]'); if (!b || !V.eu) return;
+    e.preventDefault(); e.stopPropagation(); var q = b.dataset.acaoPend.split('|'); ES.resolverAcao(q[0], q[1]);
+  }, true);
   ES.alinhamentoProjetos = function () {
     return V.projetosVisiveis().map(function (p) { var cl = ES.checklistProjeto(p), ok = cl.filter(function (x) { return x.ok; }).length; return { p: p, cl: cl, pct: Math.round(ok / cl.length * 100) }; })
       .sort(function (a, b) { return a.pct - b.pct || a.p.nome.localeCompare(b.p.nome); });
   };
+  /* eixo › projeto › ação: o que falta em cada nível, tudo clicável para completar */
+  function porEixoHtml(ver, a, cor, f) {
+    var e = E(), grupos = e.eixos.map(function (ex) { return { ex: ex, ps: [] }; }), sem = { ex: null, ps: [] };
+    ver.forEach(function (x) { var ex = ES.eixosDoProjeto(x.p)[0], g = ex && grupos.find(function (y) { return y.ex === ex; }); (g || sem).ps.push(x); });
+    if (sem.ps.length) grupos.push(sem);
+    var pend = function (y) { return !y.ok && ['Sem KPI', 'Sem KPI para medir', 'Sem ações'].indexOf(y.falta) < 0 && ['resp', 'prazoAcao', 'acaoKpi', 'atraso'].indexOf(y.id) < 0; };
+    return '<div class="alin-eixos">' + grupos.map(function (g) {
+      var ex = g.ex, obs = ex ? e.objetivos.filter(function (o) { return o.eixoId === ex.id; }) : [], ks = e.kpis.filter(function (k) { return obs.some(function (o) { return o.id === k.objetivoId; }); });
+      var oSem = a.objSemKpi.filter(function (o) { return obs.indexOf(o) >= 0; }), kSem = a.kpiSemProj.filter(function (k) { return ks.indexOf(k) >= 0; });
+      var media = g.ps.length ? Math.round(g.ps.reduce(function (s, x) { return s + x.pct; }, 0) / g.ps.length) : 100, nPend = g.ps.filter(function (x) { return x.pct < 100; }).length + oSem.length + kSem.length;
+      return '<details class="card alin-eixo" style="--cor:' + esc(ex ? ex.cor || '#164C72' : '#8A8F96') + '"' + (nPend ? ' open' : '') + '><summary><span class="estr-eixo-n">' + (ex ? 'Eixo ' + ES.numEixo(ex) : 'Sem eixo') + '</span><b>' + esc(ex ? ex.nome : 'Projetos sem eixo do Mapa Estratégico') + '</b><span class="spacer"></span><span class="muted">' + g.ps.length + (f === 'todos' ? ' projeto(s)' : ' projeto(s) com pendência') + (nPend ? ' · <b style="color:' + COR_FAROL.bad + '">' + nPend + ' pendência(s)</b>' : ' · ok') + '</span><b class="num" style="color:' + cor(media) + ';min-width:44px;text-align:right">' + media + '%</b></summary>' +
+        (oSem.length || kSem.length ? '<div class="alin-falta alin-eixo-falta"><b>No eixo</b><ul>' + oSem.map(function (o) { return '<li><a href="#" data-obj-pend="' + o.id + '">Objetivo sem KPI: ' + esc(o.nome) + ' ›</a></li>'; }).join('') + kSem.map(function (k) { return '<li><a href="#" data-kpi-pend="' + k.id + '">KPI sem projeto: ' + esc(k.nome) + ' ›</a></li>'; }).join('') + '</ul></div>' : '') +
+        (g.ps.length ? g.ps.map(function (x) {
+          var p = x.p, fp = x.cl.filter(pend), ac = ES.acoesPendentes(p);
+          return '<details class="alin-proj-d"' + (x.pct < 100 ? ' open' : '') + '><summary><span class="cor" style="background:' + esc(p.cor || '#164C72') + '"></span><b>' + esc(p.nome) + '</b><span class="spacer"></span><small class="muted">' + (fp.length + ac.length ? fp.length + ' no projeto · ' + ac.length + ' ação(ões)' : '100% alinhado') + '</small><b class="num" style="color:' + cor(x.pct) + ';min-width:44px;text-align:right">' + x.pct + '%</b></summary>' +
+            '<div class="progress" style="margin:4px 0 8px"><i style="width:' + x.pct + '%;background:' + cor(x.pct) + '"></i></div>' +
+            (fp.length ? '<div class="alin-falta"><b>Projeto</b> <small class="muted">(clique para completar)</small><ul>' + fp.map(function (y) { return '<li><a href="#" data-resolver="' + p.id + '|' + y.id + '">' + esc(y.nome) + ': ' + esc(y.falta) + ' ›</a></li>'; }).join('') + '</ul></div>' : '') +
+            (ac.length ? '<div class="alin-falta"><b>Ações</b> <small class="muted">(clique para completar)</small><ul class="alin-acoes">' + ac.map(function (z) { return '<li><span>' + esc(z.t.titulo) + '</span>' + z.f.map(function (q) { return '<button type="button" class="alin-ck" data-acao-pend="' + z.t.id + '|' + q[0] + '">✗ ' + q[1] + '</button>'; }).join('') + '</li>'; }).join('') + '</ul></div>' : '') +
+            (!fp.length && !ac.length ? '<small class="muted">Projeto 100% alinhado. <a href="#/projetos/' + p.id + '">Abrir projeto ›</a></small>' : '<small><a href="#/projetos/' + p.id + '">Abrir projeto ›</a></small>') + '</details>';
+        }).join('') : '<small class="muted">' + (ex ? 'Nenhum projeto com pendência neste eixo.' : '') + '</small>') + '</details>';
+    }).join('') + '</div>';
+  }
   function alinhamentoTela(c, params) {
-    var lst = ES.alinhamentoProjetos(), a = ES.alinhamento(), f = params.f || 'pend';
+    var lst = ES.alinhamentoProjetos(), a = ES.alinhamento(), f = params.f || 'pend', modo = params.v === 'projeto' ? 'projeto' : 'eixo';
     var media = lst.length ? Math.round(lst.reduce(function (s, x) { return s + x.pct; }, 0) / lst.length) : 0, cheios = lst.filter(function (x) { return x.pct === 100; }).length;
     var itens = lst.length ? lst[0].cl.map(function (x) { return { id: x.id, nome: x.nome, n: lst.filter(function (y) { return !y.cl.find(function (z) { return z.id === x.id; }).ok; }).length }; }) : [];
     var ver = f === 'todos' ? lst : lst.filter(function (x) { return x.pct < 100; });
@@ -481,8 +565,8 @@
       '<div class="card kpi ok"><div class="lbl">' + bola('ok') + 'Projetos 100% alinhados</div><div class="val num">' + cheios + '</div><div class="sub">de ' + lst.length + '</div></div>' +
       '<div class="card kpi alerta"><div class="lbl">' + bola('bad') + 'Projetos com pendências</div><div class="val num">' + (lst.length - cheios) + '</div></div></div>' +
       '<h2 class="sec-title">' + ic('lista') + 'Pendências mais comuns</h2><div class="alin-itens">' + itens.map(function (x) { return '<span class="alin-item' + (x.n ? '' : ' ok') + '">' + (x.n ? bola('bad') : bola('ok')) + esc(x.nome) + ' <b>' + (x.n ? x.n + ' projeto(s)' : 'ok') + '</b></span>'; }).join('') + '</div>' +
-      '<h2 class="sec-title">' + ic('projetos') + 'Por projeto<span class="spacer"></span><span class="chips"><a class="chip" href="#/estrategia?aba=alinhamento&f=pend" aria-pressed="' + (f !== 'todos') + '">Com pendências</a><a class="chip" href="#/estrategia?aba=alinhamento&f=todos" aria-pressed="' + (f === 'todos') + '">Todos</a></span></h2>' +
-      (ver.length ? '<div class="alin-lista">' + ver.map(function (x) {
+      '<h2 class="sec-title">' + ic(modo === 'eixo' ? 'hierarquia' : 'projetos') + (modo === 'eixo' ? 'Por eixo › projeto › ação' : 'Por projeto') + '<span class="spacer"></span><span class="chips"><a class="chip" href="#/estrategia?aba=alinhamento&v=eixo&f=' + f + '" aria-pressed="' + (modo === 'eixo') + '">Por eixo</a><a class="chip" href="#/estrategia?aba=alinhamento&v=projeto&f=' + f + '" aria-pressed="' + (modo === 'projeto') + '">Por projeto</a></span><span class="chips" style="margin-left:8px"><a class="chip" href="#/estrategia?aba=alinhamento&v=' + modo + '&f=pend" aria-pressed="' + (f !== 'todos') + '">Com pendências</a><a class="chip" href="#/estrategia?aba=alinhamento&v=' + modo + '&f=todos" aria-pressed="' + (f === 'todos') + '">Todos</a></span></h2>' +
+      (modo === 'eixo' ? porEixoHtml(ver, a, cor, f) : ver.length ? '<div class="alin-lista">' + ver.map(function (x) {
         var p = x.p, falta = x.cl.filter(function (y) { return !y.ok && ['Sem KPI', 'Sem KPI para medir', 'Sem ações'].indexOf(y.falta) < 0; });
         return '<div class="card alin-proj"><div class="row" style="gap:10px;align-items:center"><span class="cor" style="background:' + esc(p.cor || '#164C72') + '"></span><a href="#/projetos/' + p.id + '"><b>' + esc(p.nome) + '</b></a><span class="spacer"></span><b class="num" style="color:' + cor(x.pct) + '">' + x.pct + '%</b></div>' +
           '<div class="progress" style="margin:6px 0 8px"><i style="width:' + x.pct + '%;background:' + cor(x.pct) + '"></i></div>' + (V.ESTR.seloEixos ? ES.seloEixos(p) : '') +
@@ -775,7 +859,7 @@
     var TAG = ''; // demo "como se fosse real": sem rótulo nos textos (a faixa de demonstração já avisa que os dados são fictícios)
     if (liga) {
       /* 0) todo objetivo com KPI (fictícios onde o plano não trouxe) */
-      var BANCO_KPI = { 4: [['Processos padronizados com POP', 90, '%'], ['Gestores capacitados em gestão por indicadores', 95, '%']], 5: [['Atendimentos por telemedicina por mês', 300, 'atend.'], ['Disponibilidade dos sistemas de TI', 99, '%']] };
+      var BANCO_KPI = { 4: [['Processos padronizados com POP', 90, '%'], ['Gestores capacitados em gestão por indicadores', 95, '%']], 5: [['Líderes e gestores no programa de desenvolvimento de liderança', 90, '%'], ['Horas de capacitação por gestor no ano', 40, 'h']] };
       e.objetivos.forEach(function (o) {
         if (e.kpis.some(function (k) { return k.objetivoId === o.id; })) return;
         var ex = ES.eixo(o.eixoId), b = BANCO_KPI[ex ? ES.numEixo(ex) : 0] || [['Execução do plano do objetivo', 90, '%'], ['Satisfação das áreas envolvidas', 85, '%']];
@@ -792,26 +876,19 @@
         k.medicoes = (k.medicoes || []).filter(function (m) { return !m.sim; }).concat(ms);
       });
       /* 2) projetos: todos ligados a objetivo/KPI, com prazo e 5W2H completo */
+      /* projetos do plano que também atendem outro eixo (pelo tema do próprio projeto); os PA sem objetivo vão para o eixo do seu tema */
+      var objPorEixo = function (n, termo) { var ex = e.eixos.find(function (x) { return ES.numEixo(x) === n; }); if (!ex) return null; var os = e.objetivos.filter(function (o) { return o.eixoId === ex.id; }); return os.find(function (o) { return termo && o.nome.toUpperCase().indexOf(termo) >= 0; }) || os[0]; };
+      var DISTRIB = [['ASSEGURAR EFICÁCIA DA GOVERNANCIA', 5], ['GARANTIR PADRONIZAÇÃO DOS POPS', 5], ['ASSEGURAR A QUALIDADE DAS ÁREAS ASSINTENCIAIS', 5], ['GARANTIR A SEGURANÇA DA REDE', 3], ['ASSEGURAR QUALIDADE NA INFRA ESTRUTURA PREDIAL', 3], ['PA DO FATURAMENTO', 1, 'RECEITA'], ['PA DE INDICADORES', 1, 'CONTROLADORIA'], ['PA IMPLANTAÇÃO DO SISAC', 4]];
       var kpisDoObj = function (oid) { return e.kpis.filter(function (k) { return k.objetivoId === oid; }).map(function (k) { return k.id; }); };
       V.S.projetos.forEach(function (p, i) {
         p._simAntes = { kpiIds: p.kpiIds ? p.kpiIds.slice() : null, objetivoIds: p.objetivoIds ? p.objetivoIds.slice() : null, fim: p.fim || null, inicio: p.inicio || null, w5h2: p.w5h2 ? JSON.parse(JSON.stringify(p.w5h2)) : null };
+        var extra = DISTRIB.find(function (d) { return p.nome.toUpperCase().indexOf(d[0]) === 0; });
+        if (extra) { var oe = objPorEixo(extra[1], extra[2]); if (oe) { p.objetivoIds = (p.objetivoIds || []).filter(function (id) { return id !== oe.id; }).concat([oe.id]); p.kpiIds = (p.kpiIds || []).concat(kpisDoObj(oe.id).filter(function (id) { return (p.kpiIds || []).indexOf(id) < 0; }).slice(0, 2)); } }
         if (!(p.objetivoIds || []).length && e.objetivos.length) p.objetivoIds = [e.objetivos[i % e.objetivos.length].id];
         if (!(p.kpiIds || []).length) { var ks = kpisDoObj((p.objetivoIds || [])[0]); p.kpiIds = (ks.length ? ks : e.kpis.map(function (k) { return k.id; })).slice(0, 2); }
         p.inicio = iso(-150 + (i % 5) * 10); p.fim = iso(60 + (i % 8) * 30);
         var ksn = ES.kpisRelacionados(p).slice(0, 2).map(function (k) { return k.nome; }).join('; ');
         p.w5h2 = { what: TAG + p.nome, why: TAG + 'Atingir as metas dos KPIs: ' + (ksn || 'do eixo'), where: TAG + ((ES.setor && e.setores[i % (e.setores.length || 1)] || {}).nome || 'Áreas envolvidas'), when: TAG + V.data(p.inicio) + ' a ' + V.data(p.fim), who: TAG + V.nome(p.chefeId) + ' (gestor) e equipe do projeto', how: TAG + 'Plano de ações com prazos, responsáveis e acompanhamento mensal dos KPIs', howMuch: TAG + 'R$ ' + ((i % 7 + 1) * 15) + ' mil (estimativa fictícia)' };
-      });
-      /* 2b) todo eixo com projetos: cria projetos fictícios onde há menos de 3 */
-      var BANCO_PROJ = { 1: ['Revisão de contratos com fornecedores', 'Programa de redução de desperdícios', 'Gestão de glosas e faturamento'], 2: ['Ampliação da carteira de convênios', 'Programa de experiência do paciente', 'Marketing institucional'], 3: ['Programa de adequação à LGPD', 'Regularização de licenças e alvarás', 'Inventário e controle patrimonial'], 4: ['Gestão por indicadores nas áreas', 'Padronização de processos (POPs)', 'Capacitação de gestores'], 5: ['Prontuário eletrônico integrado', 'Telemedicina ambulatorial', 'Modernização do parque tecnológico'] };
-      var gerS = V.S.usuarios.filter(function (u) { return u.papel === 'coordenador'; }), colS = V.S.usuarios.filter(function (u) { return u.papel === 'colaborador'; }), nG = 0;
-      e.eixos.forEach(function (x) {
-        var n = ES.numEixo(x), obs = e.objetivos.filter(function (o) { return o.eixoId === x.id; }); if (!obs.length) return;
-        var ja = V.S.projetos.filter(function (p) { return ES.eixosDoProjeto(p).indexOf(x) >= 0; }).length;
-        (BANCO_PROJ[n] || []).slice(0, Math.max(0, 3 - ja)).forEach(function (nome, j) {
-          var o = obs[j % obs.length], ks = kpisDoObj(o.id), g = gerS[nG++ % Math.max(1, gerS.length)] || {}, ini = -120 + j * 15;
-          V.S.projetos.push({ id: V.uid(), nome: nome, descricao: 'Projeto do Eixo ' + n + ' — ' + x.nome, chefeId: g.id || '', coordenadores: [], membros: colS.slice(j, j + 2).map(function (u) { return u.id; }), cor: x.cor || '#164C72', status: 'ativo', inicio: iso(ini), fim: iso(90 + j * 45), objetivoIds: [o.id], kpiIds: ks.slice(j % Math.max(1, ks.length), j % Math.max(1, ks.length) + 2).length ? ks.slice(j % Math.max(1, ks.length), j % Math.max(1, ks.length) + 2) : ks.slice(0, 2), criadorId: g.id || '', criadoEm: d0(ini), sim: true,
-            w5h2: { what: nome, why: 'Atingir as metas dos KPIs do objetivo ' + o.nome, where: 'Áreas envolvidas', when: V.data(iso(ini)) + ' a ' + V.data(iso(90 + j * 45)), who: (g.nome || 'Gestor') + ' (gestor) e equipe', how: 'Plano de ações com prazos, responsáveis e acompanhamento mensal dos KPIs', howMuch: 'R$ ' + ((j + 2) * 20) + ' mil (estimativa fictícia)' } });
-        });
       });
       /* 2c) todo KPI ligado a um projeto do seu objetivo (sobram poucos, para o cenário de desalinhamento) */
       e.kpis.forEach(function (k, i) {
@@ -929,7 +1006,7 @@
     var e = E(), a = ES.alinhamento(), fs = e.kpis.map(ES.farol), n = function (cls) { return fs.filter(function (f) { return f.cls === cls; }).length; };
     c.innerHTML = '<div class="estr-hero card"><div><small class="estr-kicker">' + esc(V.S.org.nome || '') + (e.periodo.inicio ? ' · ' + V.data(e.periodo.inicio) + ' a ' + V.data(e.periodo.fim) : '') + '</small><h2>' + esc(e.titulo) + '</h2>' +
         (e.missao ? '<p><b>Missão.</b> ' + esc(e.missao) + '</p>' : '') + (e.visao ? '<p><b>Visão.</b> ' + esc(e.visao) + '</p>' : '') + ((e.valores || []).length ? '<div class="estr-valores">' + e.valores.map(function (v) { return '<span>' + esc(v) + '</span>'; }).join('') + '</div>' : '') + '</div>' +
-        '<div class="estr-indice" title="Média de: objetivos com KPI, KPIs com projeto, projetos com KPI e ações ligadas a KPI"><svg viewBox="0 0 120 120" width="120" height="120"><circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" stroke-width="11"/><circle cx="60" cy="60" r="50" fill="none" stroke="var(--ouro)" stroke-width="11" stroke-linecap="round" stroke-dasharray="' + (a.indice * 3.1416).toFixed(1) + ' 400" transform="rotate(-90 60 60)"/><text x="60" y="66" text-anchor="middle" class="estr-indice-n">' + a.indice + '%</text></svg><b>Índice de alinhamento</b><small class="muted">estratégia ↔ execução</small><a class="btn ai-btn sm" href="#/estrategia?aba=alinhamento" style="margin-top:8px" title="O que falta, projeto a projeto, para chegar a 100% de alinhamento">' + ic('ia', 'ic-sm') + 'Análise de alinhamento</a><div class="row" style="gap:6px;margin-top:8px;justify-content:center">' + X.botoesSaida() + '</div></div></div>' + '<div class="estr-hero-acoes">' + (ES.podeEditar() ? '<button class="btn gold" data-imp-plano>' + ic('upload') + 'Importar plano estratégico</button>' : '') + '<button class="btn ai-btn" data-analise-plano>' + ic('ia') + 'Análise do plano estratégico (IA)</button><button class="btn ai-btn" data-projetos-plano>' + ic('projetos') + 'Sugerir projetos a partir do plano</button></div>' + analiseHtml(e) +
+        '<div class="estr-indice" title="Média de: objetivos com KPI, KPIs com projeto, projetos com KPI e ações ligadas a KPI"><a class="estr-indice-link" href="#/estrategia?aba=alinhamento" title="Clique para ver o que falta, por eixo, projeto e ação" aria-label="Ver o que falta para 100% de alinhamento"><svg viewBox="0 0 120 120" width="120" height="120"><circle cx="60" cy="60" r="50" fill="none" stroke="var(--line)" stroke-width="11"/><circle cx="60" cy="60" r="50" fill="none" stroke="var(--ouro)" stroke-width="11" stroke-linecap="round" stroke-dasharray="' + (a.indice * 3.1416).toFixed(1) + ' 400" transform="rotate(-90 60 60)"/><text x="60" y="66" text-anchor="middle" class="estr-indice-n">' + a.indice + '%</text></svg></a><b>Índice de alinhamento</b><small class="muted">estratégia ↔ execução</small><a class="btn ai-btn sm" href="#/estrategia?aba=alinhamento" style="margin-top:8px" title="O que falta, projeto a projeto, para chegar a 100% de alinhamento">' + ic('ia', 'ic-sm') + 'Análise de alinhamento</a><div class="row" style="gap:6px;margin-top:8px;justify-content:center">' + X.botoesSaida() + '</div></div></div>' + '<div class="estr-hero-acoes">' + (ES.podeEditar() ? '<button class="btn gold" data-imp-plano>' + ic('upload') + 'Importar plano estratégico</button>' : '') + '<button class="btn ai-btn" data-analise-plano>' + ic('ia') + 'Análise do plano estratégico (IA)</button><button class="btn ai-btn" data-projetos-plano>' + ic('projetos') + 'Sugerir projetos a partir do plano</button></div>' + analiseHtml(e) +
       '<h2 class="sec-title">' + ic('grafico') + 'Indicadores (KPIs) do planejamento<span class="spacer"></span><a class="btn sm" href="#/estrategia?aba=kpis">Ver KPIs por setor</a></h2><div class="kpis"><div class="card kpi ok"><div class="lbl">' + bola('ok') + 'KPIs no alvo</div><div class="val num">' + n('ok') + '</div><div class="sub">de ' + e.kpis.length + '</div></div><div class="card kpi"><div class="lbl">' + bola('warn') + 'KPIs em atenção</div><div class="val num">' + n('warn') + '</div></div><div class="card kpi alerta"><div class="lbl">' + bola('bad') + 'KPIs fora da meta</div><div class="val num">' + n('bad') + '</div></div><div class="card kpi"><div class="lbl">' + bola('none') + 'KPIs sem medição</div><div class="val num">' + n('none') + '</div><div class="sub">' + (n('none') ? 'lance os valores medidos para acender o farol' : 'todos medidos') + '</div></div><div class="card kpi"><div class="lbl">' + ic('projetos') + 'Projetos alinhados</div><div class="val num">' + (a.projs.length - a.projSemKpi.length) + '/' + a.projs.length + '</div><div class="sub">' + (a.acs.length - a.acSem.length) + '/' + a.acs.length + ' ações ligadas a KPI</div></div></div>' +
       '<h2 class="sec-title">' + ic('hierarquia') + 'Mapa Estratégico</h2>' + '<div class="estr-leg"><span class="estr-leg-t">Barra colorida = farol dos KPIs do eixo:</span>' + [['ok', 'no alvo (meta atingida)'], ['warn', 'atenção (até 10% da meta)'], ['bad', 'fora da meta'], ['none', 'sem medição']].map(function (x) { return '<span><i style="background:' + COR_FAROL[x[0]] + '"></i>' + x[1] + '</span>'; }).join('') + '<span class="estr-leg-t" style="margin-left:8px">Barra dourada = % concluído do projeto</span></div>' + '<div class="estr-eixos">' + e.eixos.map(function (ex) {
         var obs = e.objetivos.filter(function (o) { return o.eixoId === ex.id; }), ks = e.kpis.filter(function (k) { return obs.some(function (o) { return o.id === k.objetivoId; }); }), ps = V.projetosVisiveis().filter(function (p) { return ES.kpisDoProjeto(p).some(function (k) { return ks.indexOf(k) >= 0; }); });
@@ -938,8 +1015,8 @@
           (ps.length ? '<details class="estr-projs-d"><summary>' + ic('projetos', 'ic-sm') + 'Projetos do eixo (' + ps.length + ')</summary><ul class="estr-projs">' + ps.map(function (p) { var pr = V.progressoProjeto(p.id); return '<li><span class="row" style="gap:6px"><a href="#/projetos/' + p.id + '">' + esc(p.nome) + '</a><span class="spacer"></span><small class="num muted">' + pr + '% concluído</small></span>' + V.barra(pr) + '</li>'; }).join('') + '</ul></details>' : '<small class="muted">Nenhum projeto ligado a este eixo.</small>') + '<span class="estr-eixo-ver">' + ic('grafico', 'ic-sm') + 'Ver os ' + ks.length + ' KPIs do eixo ›</span></div>';
       }).join('') + '</div>' +
       '<h2 class="sec-title">' + ic('alerta') + 'Pendências de alinhamento' + (ES.podeEditar() && (a.projSemKpi.length || a.acSem.length) ? '<span class="spacer"></span><button class="btn ai-btn sm" data-alinhar>' + ic('ia', 'ic-sm') + 'Alinhar com IA</button>' : '') + '</h2>' +
-      '<div class="grid g2">' + pend('Objetivos sem KPI', a.objSemKpi.map(function (o) { return '<a href="#" data-fx-obj="' + o.id + '">' + esc(o.nome) + '</a>'; })) + pend('KPIs sem projeto (sem plano de ação)', a.kpiSemProj.map(function (k) { return '<a href="#" data-fx-kpi="' + k.id + '">' + esc(k.nome) + '</a>'; })) +
-        pend('Projetos sem KPI', a.projSemKpi.map(function (p) { return '<a href="#/projetos/' + p.id + '">' + esc(p.nome) + '</a>'; })) + pend('Ações sem KPI', a.acSem.slice(0, 15).map(function (t) { return '<a href="#" data-tarefa="' + t.id + '">' + esc(t.titulo) + '</a>'; }).concat(a.acSem.length > 15 ? ['+ ' + (a.acSem.length - 15) + ' outras'] : [])) + '</div>';
+      '<div class="grid g2">' + pend('Objetivos sem KPI', a.objSemKpi.map(function (o) { return '<a href="#" data-obj-pend="' + o.id + '" title="Clique para completar">' + esc(o.nome) + '</a>'; })) + pend('KPIs sem projeto (sem plano de ação)', a.kpiSemProj.map(function (k) { return '<a href="#" data-kpi-pend="' + k.id + '" title="Clique para completar">' + esc(k.nome) + '</a>'; })) +
+        pend('Projetos sem KPI', a.projSemKpi.map(function (p) { return '<a href="#" data-resolver="' + p.id + '|kpi" title="Clique para completar">' + esc(p.nome) + '</a>'; })) + pend('Ações sem KPI', a.acSem.slice(0, 15).map(function (t) { return '<a href="#" data-acao-pend="' + t.id + '|acaoKpi" title="Clique para completar">' + esc(t.titulo) + '</a>'; }).concat(a.acSem.length > 15 ? ['+ ' + (a.acSem.length - 15) + ' outras'] : [])) + '</div>';
     var al = c.querySelector('[data-alinhar]'); if (al) al.onclick = ES.alinharComIA;
     V.$$('[data-eixo]', c).forEach(function (card) { var abre = function (ev) { if (ev.target.closest('a, summary, details')) return; ES.detalheEixo(card.dataset.eixo); }; card.onclick = abre; card.onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abre(ev); } }; });
     var ip = c.querySelector('[data-imp-plano]'); if (ip) ip.onclick = ES.escolherImportacao;
