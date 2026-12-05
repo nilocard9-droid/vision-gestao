@@ -99,7 +99,7 @@
       '<a class="card kpi lift" href="#/tarefas?f=parada" style="text-decoration:none" title="Ações abertas sem registro de andamento recente"><div class="lbl">' + ic('sino') + 'Sem atualização</div><div class="val num" style="color:var(--late)">' + paradas.length + '</div><div class="sub">sem registro há ' + cfg.diasSemAtualizacao + '+ dias</div></a>' +
       '<a class="card kpi lift ok" href="#/tarefas?f=concluidas" style="text-decoration:none" title="Percentual das ações (exceto canceladas) já concluídas"><div class="lbl">' + ic('check') + 'Concluídas</div><div class="val num">' + taxa + '%</div><div class="sub">' + concl.length + ' de ' + ts.filter(function (t) { return t.status !== 'cancelada'; }).length + ' ações</div></a></div>' +
       '<div class="dash" style="margin-top:14px">' +
-      '<div class="card s5 card-status"><h2>' + ic('alvo') + 'Prazo das ações</h2><small class="muted">Cada ação entra em um só grupo. Clique para ver a lista.</small>' + V.grafico(gPrazo) +
+      '<div class="card s5 card-status"><h2>' + ic('alvo') + 'Prazo das ações</h2><small class="muted">Cada ação entra em um só grupo. Clique na fatia para ver a lista.</small>' + V.grafico(gPrazo) +
         '<h3 class="sub-graf">' + ic('grafico', 'ic-sm') + 'Abertas por status: dentro × fora do prazo</h3>' + V.grafico(gComp) + '</div>' +
       '<div class="card s7"><div class="card-head"><h2>' + ic('alerta') + 'Precisam de atenção</h2><a class="btn sm" href="#/cobrancas">' + ic('sino') + 'Cobranças</a></div>' + lista(atencao, 'Nada pendente. Tudo em dia!') + '</div>' +
       '<div class="card s7"><h2>' + ic('projetos') + 'Andamento por projeto</h2>' + (pv.length ? V.grafico(gProj) : '<div class="empty">Sem projetos ativos.</div>') + '</div>' +

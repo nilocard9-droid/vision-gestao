@@ -1085,7 +1085,7 @@ label.campo-pendente { background: rgba(214, 69, 65, .12); }
 .pz-vert { display: grid; gap: 14px; justify-items: center; align-content: center; height: 100%; }
 .pz-vert > svg { width: 100%; max-width: 330px; height: auto; display: block; }
 .pz-vert-leg { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); column-gap: 18px; row-gap: 2px; }
-.card-status { display: flex; flex-direction: column; } .card-status .chart, .card-status > div:last-child { flex: 1; }
+.card-status { display: flex; flex-direction: column; gap: 4px; }
 
 .att.att-atrasada { border-left: 4px solid #E5534B; background: rgba(229, 83, 75, .10); }
 .att.att-atrasada .tt > b { color: #F08A84; }
@@ -1103,3 +1103,33 @@ label.campo-pendente { background: rgba(214, 69, 65, .12); }
 .att-list { grid-template-columns: minmax(0, 1fr); }
 .att { min-width: 0; }
 .att .tt small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* rosca 3D (destaque) */
+.r3d { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.r3d-stage { position: relative; width: 176px; height: 150px; perspective: 800px; flex: none; }
+.r3d-tilt { position: absolute; left: 3px; top: -14px; width: 170px; height: 170px; transform-style: preserve-3d; transform: rotateX(58deg) rotateZ(-25deg); animation: r3dGira 1.1s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes r3dGira { from { transform: rotateX(58deg) rotateZ(-150deg); } to { transform: rotateX(58deg) rotateZ(-25deg); } }
+.chart .r3d svg.r3d-ly { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.chart .r3d svg.r3d-topo { pointer-events: auto; }
+.r3d-seg { transition: opacity .2s; }
+.r3d-tilt.dim .r3d-seg { opacity: .25; } .r3d-tilt.dim .r3d-seg.on { opacity: 1; }
+.r3d-ctr { position: absolute; left: 0; right: 0; top: 46px; text-align: center; pointer-events: none; }
+.r3d-ctr b { display: block; font: 600 34px/1 var(--serif); color: var(--ink); }
+.r3d-ctr small { font-size: 12px; color: var(--ink-3, #8A99A6); }
+.r3d-leg { flex: 1; min-width: 150px; display: grid; gap: 2px; }
+.r3d-it { display: grid; grid-template-columns: 32px 1fr auto; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 10px; text-decoration: none; color: inherit; transition: background .15s; }
+.r3d-it:hover { background: var(--surface-2, rgba(0,0,0,.04)); }
+.r3d-ico { width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+.r3d-tx { display: grid; } .r3d-tx small { font-size: 12px; color: var(--ink-3, #8A99A6); } .r3d-tx b { font: 600 22px/1.1 var(--serif); }
+.r3d-pc { font-weight: 700; font-size: 14px; color: var(--ink-2); }
+.r3d-al .r3d-tx b, .r3d-al .r3d-tx small { color: #E5534B; }
+.card-status .sub-graf { margin-top: 8px; }
+
+/* prazo das ações: rosca, legenda e comparativo juntos (sem esticar) */
+.card-status .pz-vert { height: auto; gap: 6px; align-content: start; }
+.card-status .pz-vert > svg { max-width: 230px; }
+.card-status .pz-vert-leg { row-gap: 0; }
+.card-status .chart { margin: 0; }
+.card-status .sub-graf { margin: 10px 0 0; }
+.pz-link { cursor: pointer; } .pz-link path, .pz-link circle { transition: opacity .15s, transform .15s; transform-origin: 110px 105px; }
+.pz-link:hover path, .pz-link:hover circle { opacity: .85; transform: scale(1.04); }

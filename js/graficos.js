@@ -72,6 +72,50 @@
     if (spec.vertical) return '<div class="pz-vert"><svg viewBox="0 0 220 210" role="img" aria-label="' + esc(spec.titulo || 'Gráfico de pizza') + '">' + g + '</svg><div class="pz-vert-leg">' + leg + '</div></div>';
     return '<div style="display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:16px;align-items:center"><svg viewBox="0 0 220 210" role="img" aria-label="' + esc(spec.titulo || 'Gráfico de pizza') + '">' + g + '</svg><div>' + leg + '</div></div>';
   }
+  /* rosca 3D (destaque): anel inclinado com volume, fatias sobrepostas de ponta arredondada, total no centro
+     e lista de números ao lado. spec.icones: nome do ícone por fatia; spec.alerta: fatia em vermelho; spec.links. */
+  function tom(h, k) { h = String(h).replace('#', ''); if (h.length === 3) h = h.replace(/./g, '$&$&'); return '#' + [0, 2, 4].map(function (i) { return Math.round(parseInt(h.substr(i, 2), 16) * k).toString(16).padStart(2, '0'); }).join(''); }
+  function rosca3d(spec) {
+    var s0 = spec.series[0], vals = s0.valores.map(function (v) { return +v || 0; }), tot = vals.reduce(function (a, b) { return a + b; }, 0);
+    var lk = function (i) { var h = spec.links && spec.links[i]; return typeof h === 'string' && /^#\/[\w\/?=&%.-]*$/.test(h) ? h : ''; };
+    var cores = vals.map(function (v, i) { return corOk(s0.cores && s0.cores[i], PALETA[i % PALETA.length]); });
+    var cx = 110, cy = 110, R = 82, W = 28, cap = (W / 2) / R, a = -Math.PI / 2, ord = [];
+    vals.forEach(function (v, i) { if (!v) return; var an = v / (tot || 1) * 2 * Math.PI; ord.push([i, a, a + an]); a += an; });
+    var arco = function (r, s, e) { var big = e - s > Math.PI ? 1 : 0; return 'M' + (cx + r * Math.cos(s)).toFixed(2) + ' ' + (cy + r * Math.sin(s)).toFixed(2) + 'A' + r + ' ' + r + ' 0 ' + big + ' 1 ' + (cx + r * Math.cos(e)).toFixed(2) + ' ' + (cy + r * Math.sin(e)).toFixed(2); };
+    var trecho = function (n, s, e) { var ss = n === 0 ? s + cap : s - cap * 0.2, ee = Math.max(e - cap, ss + 0.001); return [ss, ee]; };
+    var N = 12, camadas = '';
+    for (var k = N; k >= 0; k--) {
+      var topo = k === 0, f = 0.6 - (k / N) * 0.12, p = '';
+      if (!tot) p = '<circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="none" stroke="' + (topo ? '#DFE6EE' : '#B9C4CE') + '" stroke-width="' + W + '"/>';
+      else if (ord.length === 1) { var i1 = ord[0][0], c1 = cores[i1], g1 = '<g class="r3d-seg" data-j="' + i1 + '"><circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="none" stroke="' + (topo ? c1 : tom(c1, f)) + '" stroke-width="' + W + '"/></g>'; p = topo && lk(i1) ? '<a href="' + esc(lk(i1)) + '"><title>' + esc(spec.rotulos[i1] + ': ' + fmt(vals[i1]) + ' — clique para ver') + '</title>' + g1 + '</a>' : g1; }
+      else ord.forEach(function (o, n) {
+        var t = trecho(n, o[1], o[2]), d = arco(R, t[0], t[1]), i = o[0], seg = '';
+        if (topo) seg += '<path d="' + d + '" fill="none" stroke="rgba(0,0,0,.2)" stroke-width="' + (W + 4) + '" stroke-linecap="round"/>';
+        seg += '<path d="' + d + '" fill="none" stroke="' + (topo ? cores[i] : tom(cores[i], f)) + '" stroke-width="' + W + '" stroke-linecap="round"/>';
+        if (topo) seg += '<path d="' + arco(R + W / 2 - 5, t[0], t[1]) + '" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="3" stroke-linecap="round"/>';
+        seg = '<g class="r3d-seg" data-j="' + i + '">' + seg + '</g>';
+        if (topo && lk(i)) seg = '<a href="' + esc(lk(i)) + '"><title>' + esc(spec.rotulos[i] + ': ' + fmt(vals[i]) + ' — clique para ver') + '</title>' + seg + '</a>';
+        p += seg;
+      });
+      camadas += '<svg class="r3d-ly' + (topo ? ' r3d-topo' : '') + '" viewBox="0 0 220 220" style="transform:translateZ(' + (-k * 1.3).toFixed(1) + 'px)"' + (topo ? '' : ' aria-hidden="true"') + '>' + p + '</svg>';
+    }
+    var sombra = '<svg class="r3d-ly" viewBox="0 0 220 220" style="transform:translateZ(' + (-N * 1.3 - 4) + 'px)" aria-hidden="true"><circle cx="110" cy="110" r="' + (R + W / 2 + 6) + '" fill="rgba(0,0,0,.10)"/><circle cx="110" cy="110" r="' + (R - W / 2 - 6) + '" fill="var(--surface)"/></svg>';
+    var aria = spec.rotulos.map(function (r, i) { return r + ' ' + fmt(vals[i]); }).join(', ');
+    var leg = spec.rotulos.map(function (rot, i) {
+      var al = spec.alerta === i && vals[i] > 0, tag = lk(i) ? 'a' : 'div';
+      return '<' + tag + (lk(i) ? ' href="' + esc(lk(i)) + '" title="Ver as ações: ' + esc(rot) + '"' : '') + ' class="r3d-it' + (al ? ' r3d-al' : '') + '" data-j="' + i + '"><span class="r3d-ico" style="background:' + cores[i] + '22;color:' + cores[i] + '">' + (spec.icones && spec.icones[i] && V.ic ? V.ic(spec.icones[i]) : '') + '</span>' +
+        '<span class="r3d-tx"><small>' + esc(rot) + '</small><b class="num">' + fmt(vals[i]) + '</b></span><span class="r3d-pc num">' + (tot ? Math.round(vals[i] * 100 / tot) : 0) + '%</span></' + tag + '>';
+    }).join('');
+    return '<div class="r3d"><div class="r3d-stage" role="img" aria-label="' + esc(aria) + '"><div class="r3d-tilt">' + sombra + camadas + '</div><div class="r3d-ctr"><b class="num">' + fmt(tot) + '</b><small>' + esc(spec.centro || 'total') + '</small></div></div><div class="r3d-leg">' + leg + '</div></div>';
+  }
+  /* destaque da fatia ao passar o mouse no item da lista ou na própria fatia */
+  document.addEventListener('mouseover', function (e) {
+    var it = e.target.closest && e.target.closest('.r3d-it, .r3d-seg'), box = it && it.closest('.r3d');
+    V.$$('.r3d-tilt.dim').forEach(function (t) { if (!box || !box.contains(t)) { t.classList.remove('dim'); V.$$('.on', t).forEach(function (x) { x.classList.remove('on'); }); } });
+    if (!box) return; var t = box.querySelector('.r3d-tilt'), j = it.dataset.j;
+    V.$$('.r3d-seg.on', t).forEach(function (x) { x.classList.remove('on'); }); t.classList.add('dim');
+    V.$$('.r3d-seg[data-j="' + j + '"]', t).forEach(function (x) { x.classList.add('on'); });
+  });
   /* linha: aceita valores negativos (linha do zero), sufixo (ex.: '%'), linhas de meta e detalhes ao passar o mouse.
      spec.sufixo, spec.metas: [{ nome, valor, cor }], spec.detalhes: [texto por rótulo] */
   function linha(spec) {
@@ -125,12 +169,13 @@
   V.grafico = function (spec) {
     try {
       if (!spec || !spec.rotulos || !spec.series || !spec.series.length) return '<div class="empty">Sem dados para o gráfico.</div>';
-      var t = spec.tipo || 'barras', svg = t === 'pizza' || t === 'rosca' ? pizza(spec) : t === 'linha' ? linha(spec) : t === 'barras-h' ? barrasH(spec) : barras(spec);
+      var t = spec.tipo || 'barras', svg = t === 'rosca3d' ? rosca3d(spec) : t === 'pizza' || t === 'rosca' ? pizza(spec) : t === 'linha' ? linha(spec) : t === 'barras-h' ? barrasH(spec) : barras(spec);
       return '<div class="chart">' + svg + (spec.nota ? '<p class="muted ch-nota">' + esc(spec.nota) + '</p>' : '') + '</div>';
     } catch (e) { return '<div class="notice bad">Gráfico inválido: ' + esc(e.message) + '</div>'; }
   };
   /* SVG isolado (para baixar como imagem ou levar ao PDF), com cores fixas */
   V.graficoSvgArquivo = function (spec) {
+    if (spec && spec.tipo === 'rosca3d') spec = Object.assign({}, spec, { tipo: 'rosca' });
     var html = V.grafico(spec), m = html.match(/<svg[\s\S]*?<\/svg>/); if (!m) return '';
     return m[0].replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" style="font-family:Segoe UI,sans-serif;background:#fff" ')
       .replace(/var\(--surface-3\)/g, '#EEF2F7').replace(/var\(--surface\)/g, '#fff').replace(/var\(--ink\)/g, '#10324B').replace(/var\(--serif\)/g, 'Georgia')
