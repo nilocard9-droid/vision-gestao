@@ -241,6 +241,7 @@
     var DIA = 864e5, hojeT = V.hoje().getTime();
     var dt = function (iso) { return new Date(iso + 'T00:00:00').getTime(); };
     var curto = function (x) { return x ? x.slice(8, 10) + '/' + x.slice(5, 7) : '—'; };
+    if (!t.prazo) return { html: '<div class="notice warn" style="margin:0;padding:6px 10px">' + ic('cal', 'ic-sm') + '<div>Sem data limite — defina em Editar</div></div>', antigos: [] };
     if (!V.dataValida(t.prazo)) return { html: '<div class="notice bad" style="margin:0;padding:6px 10px">' + ic('alerta', 'ic-sm') + '<div>Data limite inválida</div></div>', antigos: [] };
     var feita = t.status === 'concluida', venc = V.vencida(t), pr = feita ? 100 : (t.progresso || 0);
       var criada = V.iso(t.criadoEm || new Date()), ini = dt(criada), lim = dt(t.prazo) + DIA; // a barra começa na data de elaboração da ação
@@ -292,7 +293,8 @@
       var feita = t.status === 'concluida', venc = V.vencida(t), pr = feita ? 100 : (t.progresso || 0), pj = V.projeto(t.projetoId), sit = V.situacao(t);
       if (!V.dataValida(t.prazo)) { var pjx = V.projeto(t.projetoId); return '<div class="g2-linha" data-tarefa="' + t.id + '"><div class="g2-nome"><b>' + esc(t.titulo) + '</b>' +
         (V.contextoProjeto && t.projetoId === V.contextoProjeto ? '' : '<small class="gproj">' + (pjx ? '<i style="background:' + (pjx.cor || '#164C72') + '"></i><span class="rot">Projeto:</span> ' + esc(pjx.nome) : '<span class="rot">Projeto:</span> sem projeto') + '</small>') + '<small>' + esc(V.nome(t.responsavelId)) + '</small></div>' +
-        '<div class="notice bad" style="margin:0">' + ic('alerta') + '<div><b>' + (pjx ? 'Projeto ' + esc(pjx.nome) : 'Ação sem projeto') + '</b> · ' + esc(t.titulo) + '<br>Data limite inválida (' + esc(t.prazo) + '). Abra a ação e corrija o ano em <b>Editar</b>.</div></div></div>'; }
+        (t.prazo ? '<div class="notice bad" style="margin:0">' + ic('alerta') + '<div><b>' + (pjx ? 'Projeto ' + esc(pjx.nome) : 'Ação sem projeto') + '</b> · ' + esc(t.titulo) + '<br>Data limite inválida (' + esc(t.prazo) + '). Abra a ação e corrija o ano em <b>Editar</b>.</div></div></div>'
+          : '<div class="notice warn" style="margin:0">' + ic('cal') + '<div>Ação <b>sem data limite</b>: fica fora do cronograma até ter prazo. Abra a ação e defina em <b>Editar</b>.</div></div></div>'); }
       var tr = trilhoAcao(t), antigos = tr.antigos;
       return '<div class="g2-linha" data-tarefa="' + t.id + '">' +
         '<div class="g2-nome' + (botaoGuardar(t) ? ' com-v' : '') + '">' + botaoGuardar(t) + '<b title="' + esc(t.titulo) + '">' + esc(t.titulo) + '</b>' +
