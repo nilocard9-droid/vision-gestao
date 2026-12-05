@@ -973,6 +973,7 @@
           cria = -(20 + (i * 3) % 20); prazo = 1 + (i % 3); t.status = 'andamento'; prog = 70 + (i * 3) % 25;
         } else if (x < 17) { // aguardando outra área
           cria = -(25 + (i * 3) % 20); prazo = 12 + (i * 5) % 30; t.status = 'aguardando'; prog = 45;
+          t.motivoAguardo = ['Aguardando orçamento do fornecedor', 'Aguardando aprovação da Direção', 'Aguardando entrega de material', 'Aguardando retorno do setor jurídico', 'Aguardando liberação de verba'][i % 5]; t.aguardandoDesde = d0(-(3 + i % 10));
         } else { // a fazer, planejada
           cria = -(3 + (i * 3) % 12); prazo = 20 + (i * 9) % 100; t.status = 'afazer'; prog = 0;
         }

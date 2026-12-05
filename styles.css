@@ -1094,3 +1094,12 @@ label.campo-pendente { background: rgba(214, 69, 65, .12); }
 .novo-kpi { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .novo-kpi-f { display: grid; gap: 8px; margin-top: 6px; }
 .novo-kpi-ok { background: rgba(47, 138, 95, .14); border-radius: 6px; }
+
+.sub-graf { font-size: 13.5px; margin: 14px 0 4px; display: flex; gap: 6px; align-items: center; color: var(--ink-2, inherit); }
+.aguardo-b { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.notice.aguardo-n { border-left: 4px solid #E0A526; }
+/* listas longas não podem alargar o card (títulos grandes estouravam a tela) */
+.dash > .card { min-width: 0; }
+.att-list { grid-template-columns: minmax(0, 1fr); }
+.att { min-width: 0; }
+.att .tt small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

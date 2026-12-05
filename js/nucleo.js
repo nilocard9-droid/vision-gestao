@@ -325,7 +325,7 @@
           t.reprogramacoes = t.reprogramacoes || []; t.atualizacoes = t.atualizacoes || [];
           if (conc.checked) {
             t.reprogramacoes.unshift({ em: agora, por: V.eu.id, prazoAnterior: t.prazo, novoPrazo: null, justificativa: jt, concluida: true });
-            t.status = 'concluida'; t.progresso = 100; t.concluidaEm = agora;
+            t.status = 'concluida'; t.progresso = 100; t.concluidaEm = agora; delete t.motivoAguardo; delete t.aguardandoDesde;
             t.atualizacoes.unshift({ id: V.uid(), autorId: V.eu.id, em: agora, texto: 'Concluída com ' + d0 + ' dia(s) de atraso. Justificativa: ' + jt, status: 'concluida', progresso: 100 });
           } else {
             if (!V.dataValida(nova.value)) { V.toast('Data inválida: confira o ano.'); nova.focus(); return; }
@@ -354,7 +354,23 @@
     return '<span class="proj-tag"><i style="background:' + (p ? (p.cor || '#164C72') : 'var(--ink-3)') + '"></i><span class="rot">Projeto:</span> ' + (p ? V.esc(p.nome) : 'sem projeto') + '</span>';
   };
   V.badgeStatus = function (st) { var s = V.STATUS.find(function (x) { return x.id === st; }) || { nome: st, cls: '' }; return '<span class="badge dot ' + s.cls + '">' + V.esc(s.nome) + '</span>'; };
-  V.badgeSit = function (t) { var s = V.situacao(t); if (s.id === 'ok' || s.id === 'cancel') return ''; /* já dito pelo status */ return '<span class="badge ' + s.cls + '">' + V.esc(s.nome) + '</span>'; };
+  V.badgeSit = function (t) { var s = V.situacao(t), m = V.badgeAguardo(t); if (s.id === 'ok' || s.id === 'cancel') return m; /* já dito pelo status */ return '<span class="badge ' + s.cls + '">' + V.esc(s.nome) + '</span>' + m; };
+  /* motivo do aguardo: obrigatório ao pôr a ação em "Aguardando"; sai quando a ação é retomada */
+  V.badgeAguardo = function (t) { if (!t || t.status !== 'aguardando' || !t.motivoAguardo) return ''; var m = String(t.motivoAguardo); return ' <span class="badge b-warn aguardo-b" title="' + V.esc('Aguardando: ' + m) + '">⏸ ' + V.esc(m.length > 38 ? m.slice(0, 36) + '…' : m) + '</span>'; };
+  V.aplicarAguardo = function (t, motivo) {
+    if (t.status === 'aguardando') { if (motivo) { t.motivoAguardo = String(motivo).trim().slice(0, 300); t.aguardandoDesde = t.aguardandoDesde || new Date().toISOString(); } return ''; }
+    if (!t.motivoAguardo) return '';
+    var m = t.motivoAguardo; delete t.motivoAguardo; delete t.aguardandoDesde; return 'Retomada (aguardava: ' + m + ')';
+  };
+  V.pedirMotivoAguardo = function (t, ok) {
+    V.janela({ titulo: 'Motivo do aguardo', corpo: '<p class="muted" style="margin-top:0">A ação <b>' + V.esc(t.titulo) + '</b> vai para <b>Aguardando</b>. Diga o que ela espera (fica visível até ser retomada).</p><label class="field"><span>Motivo do aguardo *</span><textarea class="input" rows="3" data-mot placeholder="Ex.: aguardando orçamento do fornecedor; aguardando aprovação da Direção"></textarea></label>',
+      rodape: '<button class="btn" data-n>Cancelar</button><button class="btn primary" data-s>' + V.ic('check') + 'Pôr em Aguardando</button>',
+      aoAbrir: function (el, fechar) {
+        var tx = el.querySelector('[data-mot]'); el.querySelector('[data-n]').onclick = fechar;
+        el.querySelector('[data-s]').onclick = function () { var m = tx.value.trim(); if (m.length < 3) { tx.classList.add('campo-pendente'); tx.focus(); V.toast('Escreva o motivo do aguardo.'); return; } fechar(); ok(m); };
+        setTimeout(function () { tx.focus(); }, 50);
+      } });
+  };
   V.badgePrio = function (p) { var c = { critica: 'b-bad', alta: 'b-late', media: 'b-warn', baixa: 'b-ok' }[p] || ''; return '<span class="badge ' + c + '" title="Prioridade da ação">Prioridade: ' + V.esc(V.prioNome(p)) + '</span>'; };
   V.barra = function (pct, ok) { pct = Math.max(0, Math.min(100, pct || 0)); return '<div class="progress' + (ok ? ' ok' : '') + '" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100"><i style="width:' + pct + '%"></i></div>'; };
   V.opcoes = function (lista, sel, vazio) {
