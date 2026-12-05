@@ -1090,3 +1090,7 @@ label.campo-pendente { background: rgba(214, 69, 65, .12); }
 .att.att-atrasada { border-left: 4px solid #E5534B; background: rgba(229, 83, 75, .10); }
 .att.att-atrasada .tt > b { color: #F08A84; }
 .prazo-atrasado { color: #E5534B; font-weight: 700; }
+
+.novo-kpi { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.novo-kpi-f { display: grid; gap: 8px; margin-top: 6px; }
+.novo-kpi-ok { background: rgba(47, 138, 95, .14); border-radius: 6px; }

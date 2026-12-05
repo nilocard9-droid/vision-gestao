@@ -51,13 +51,13 @@
     // gráficos
     var porStatus = V.STATUS.filter(function (s) { return s.id !== 'cancelada'; });
     /* status das ações: as atrasadas saem do seu status e viram uma fatia própria (vermelha), antes de Concluída */
-    var ehAtras = function (t) { return t.status !== 'concluida' && t.status !== 'cancelada' && V.situacao(t).id === 'atrasada'; };
+    var ehAtras = function (t) { return t.status !== 'concluida' && t.status !== 'cancelada' && !V.APROV.emEspera(t) && V.situacao(t).id === 'atrasada'; };
     var stAb = porStatus.filter(function (s) { return s.id !== 'concluida'; }), stCo = porStatus.filter(function (s) { return s.id === 'concluida'; });
     var CORES_ST = { afazer: '#8A9BA8', andamento: '#2C6FA3', aguardando: '#E0A526', concluida: '#2F8A5F' };
     var gStatus = { tipo: 'rosca', vertical: true, centro: 'ações', rotulos: stAb.map(function (s) { return s.nome; }).concat(['Atrasada']).concat(stCo.map(function (s) { return s.nome; })),
       series: [{ nome: 'Ações', valores: stAb.map(function (s) { return ts.filter(function (t) { return t.status === s.id && !ehAtras(t); }).length; }).concat([ts.filter(ehAtras).length]).concat(stCo.map(function (s) { return ts.filter(function (t) { return t.status === s.id; }).length; })),
         cores: stAb.map(function (s) { return CORES_ST[s.id] || '#8A9BA8'; }).concat(['#E5534B']).concat(stCo.map(function (s) { return CORES_ST[s.id] || '#2F8A5F'; })) }], alerta: stAb.length,
-      links: stAb.map(function (s) { return '#/tarefas?status=' + s.id; }).concat(['#/tarefas?f=atrasada']).concat(stCo.map(function (s) { return '#/tarefas?status=' + s.id; })) };
+      links: stAb.map(function (s) { return '#/tarefas?status=' + s.id + '&f=naoatrasada'; }).concat(['#/tarefas?f=atrasada']).concat(stCo.map(function (s) { return '#/tarefas?status=' + s.id; })) };
     var pv = projs.slice(0, 8);
     var gProj = { tipo: 'empilhado', rotulos: pv.map(function (p) { return p.nome; }), series: [
       { nome: 'Concluídas', cor: '#2F8A5F', valores: pv.map(function (p) { return ts.filter(function (t) { return t.projetoId === p.id && t.status === 'concluida'; }).length; }) },
@@ -83,7 +83,7 @@
       X.botoesSaida('') + '<button class="btn" data-xl>' + ic('planilha') + 'Excel</button>' + (V.criaProjeto() ? '<button class="btn gold" data-novo-proj>' + ic('projetos') + 'Novo projeto</button>' + '<button class="btn" data-imp-proj>' + ic('subir') + 'Importar projeto</button>' : '') + '<button class="btn primary" data-nova>' + ic('mais') + 'Nova ação</button></div>' +
       (V.APROV.contagem() ? '<a class="notice warn" href="#/aprovacoes" style="margin-bottom:14px;text-decoration:none;color:inherit">' + ic('escudo') + '<div><b>' + V.APROV.contagem() + ' pedido(s) ' + (V.ehGestor() ? 'aguardando o seu selo de aprovação' : 'seus aguardando aprovação de um gestor') + '.</b> Clique para ver.</div></a>' : '') +
       '<div class="kpis">' +
-      '<a class="card kpi hero-kpi lift" href="#/tarefas" style="text-decoration:none" title="Ações ainda não concluídas nem canceladas"><div class="lbl">' + ic('tarefas') + 'Ações abertas</div><div class="val num">' + ab.length + '</div><div class="sub">não concluídas · ' + projs.length + ' projetos em curso</div></a>' +
+      '<a class="card kpi hero-kpi lift" href="#/tarefas?f=abertas" style="text-decoration:none" title="Ações ainda não concluídas nem canceladas"><div class="lbl">' + ic('tarefas') + 'Ações abertas</div><div class="val num">' + ab.length + '</div><div class="sub">não concluídas · ' + projs.length + ' projetos em curso</div></a>' +
       '<a class="card kpi lift alerta" href="#/tarefas?f=atrasada" style="text-decoration:none" title="Ações abertas cujo prazo já passou"><div class="lbl">' + ic('alerta') + 'Atrasadas</div><div class="val num">' + atras.length + '</div><div class="sub">prazo já passou</div></a>' +
       '<a class="card kpi lift" href="#/tarefas?f=vence" style="text-decoration:none" title="Ações abertas com prazo nos próximos dias"><div class="lbl">' + ic('relogio') + 'Vencendo</div><div class="val num" style="color:var(--warn)">' + vence.length + '</div><div class="sub">prazo nos próximos ' + cfg.avisoDiasAntes + ' dias</div></a>' +
       '<a class="card kpi lift" href="#/tarefas?f=parada" style="text-decoration:none" title="Ações abertas sem registro de andamento recente"><div class="lbl">' + ic('sino') + 'Sem atualização</div><div class="val num" style="color:var(--late)">' + paradas.length + '</div><div class="sub">sem registro há ' + cfg.diasSemAtualizacao + '+ dias</div></a>' +
@@ -117,8 +117,8 @@
   var filtros = { q: '', projeto: '', resp: '', status: '', sit: '', vista: 'lista' };
   T.tarefas = function (main, params) {
     if (params && params.projeto) { filtros.projeto = params.projeto; filtros.sit = params.f || ''; filtros.resp = ''; filtros.status = ''; filtros.q = ''; }
-    else if (params && params.f) { filtros.sit = params.f; }
-    if (params && params.status && V.STATUS.some(function (s) { return s.id === params.status; })) { filtros.status = params.status; filtros.sit = ''; filtros.projeto = ''; filtros.resp = ''; filtros.q = ''; }
+    else if (params && params.f) { filtros.sit = params.f; filtros.status = ''; filtros.projeto = ''; filtros.resp = ''; filtros.q = ''; } // link de gráfico/indicador: só o filtro dele, igual ao número mostrado
+    if (params && params.status && V.STATUS.some(function (s) { return s.id === params.status; })) { filtros.status = params.status; filtros.sit = params.f === 'naoatrasada' ? 'naoatrasada' : ''; filtros.projeto = ''; filtros.resp = ''; filtros.q = ''; }
     try { filtros.vista = localStorage.getItem('vision-vista') || filtros.vista; } catch (e) { /* sem storage */ }
     var projs = V.projetosVisiveis(), users = V.usuariosVisiveis();
     main.insertAdjacentHTML('beforeend',
@@ -128,7 +128,7 @@
       '<select class="input" data-f="status" style="width:auto">' + V.opcoes(V.STATUS, filtros.status, 'Todos os status') + '</select><span class="spacer"></span>' +
       '<div class="seg" role="group" aria-label="Visualização"><button data-vista="lista">' + ic('lista', 'ic-sm') + 'Lista</button><button data-vista="kanban">' + ic('kanban', 'ic-sm') + 'Quadro</button><button data-vista="gantt">' + ic('gantt', 'ic-sm') + 'Cronograma</button></div></div>' +
       '<div class="row" style="margin-bottom:14px"><div class="chips" data-sits>' +
-      [['', 'Todas'], ['minhas', 'Minhas'], ['noprazo', 'No prazo'], ['atrasada', 'Atrasadas'], ['vence', 'Vencendo'], ['parada', 'Sem atualização'], ['concluidas', 'Concluídas']].map(function (c) { return '<button class="chip" data-sit="' + c[0] + '">' + c[1] + '</button>'; }).join('') +
+      [['', 'Todas'], ['abertas', 'Abertas'], ['minhas', 'Minhas'], ['noprazo', 'No prazo'], ['atrasada', 'Atrasadas'], ['vence', 'Vencendo'], ['parada', 'Sem atualização'], ['concluidas', 'Concluídas']].map(function (c) { return '<button class="chip" data-sit="' + c[0] + '">' + c[1] + '</button>'; }).join('') +
       '</div><span class="spacer"></span><a class="btn" href="#/busca" title="Busca com todos os filtros (Ctrl+K)">' + ic('busca') + 'Busca avançada</a><button class="btn ai-btn" data-plano>' + ic('ia') + 'Plano de ação com IA</button><button class="btn" data-xl>' + ic('planilha') + 'Excel</button>' + X.botoesSaida('') + '<button class="btn primary" data-nova>' + ic('mais') + 'Nova ação</button></div>' +
       '<div data-lista></div>');
     var alvo = main.querySelector('[data-lista]');
@@ -139,11 +139,14 @@
         if (filtros.projeto && t.projetoId !== filtros.projeto) return false;
         if (filtros.resp && t.responsavelId !== filtros.resp) return false;
         if (filtros.status && t.status !== filtros.status) return false;
-        var s = V.situacao(t).id;
+        var s = V.situacao(t).id, espera = !!(V.APROV && V.APROV.emEspera(t)); // à espera do selo: fora das contas de abertas/atrasadas, como no painel
+        if (filtros.sit === 'abertas' && (t.status === 'concluida' || t.status === 'cancelada' || espera)) return false;
+        if (['atrasada', 'vence', 'parada', 'noprazo'].indexOf(filtros.sit) >= 0 && espera) return false;
         if (filtros.sit === 'minhas' && t.responsavelId !== V.eu.id) return false;
         if (filtros.sit === 'concluidas' && t.status !== 'concluida') return false;
         if (['atrasada', 'vence', 'parada'].indexOf(filtros.sit) >= 0 && s !== filtros.sit) return false;
         if (filtros.sit === 'noprazo' && ['emdia', 'vence'].indexOf(s) < 0) return false;
+        if (filtros.sit === 'naoatrasada' && s === 'atrasada' && !espera) return false;
         if (q && (t.titulo + ' ' + (t.descricao || '') + ' ' + V.nome(t.responsavelId)).toLowerCase().indexOf(q) < 0) return false;
         return true;
       }).sort(function (a, b) { return (a.status === 'concluida') - (b.status === 'concluida') || String(a.prazo || '9').localeCompare(String(b.prazo || '9')); });
@@ -160,6 +163,7 @@
         alvo.querySelector('[data-ver-todas]').onclick = function () { filtros.status = ''; var sel = main.querySelector('[data-f="status"]'); if (sel) sel.value = ''; if (/[?&]status=/.test(location.hash)) location.hash = '#/tarefas'; else desenhar(); };
       }
       var gs = V.tarefasVisiveis().filter(function (t) { return V.guardada(t) && (!filtros.projeto || t.projetoId === filtros.projeto); });
+      if (filtros.sit === 'naoatrasada') alvo.insertAdjacentHTML('afterbegin', '<div class="notice" style="margin-bottom:12px">' + ic('alerta') + '<div>Mostrando só as ações <b>sem atraso</b> deste status, igual ao gráfico do painel. As atrasadas estão em <a href="#/tarefas?f=atrasada" style="color:#E5534B;font-weight:700">Atrasadas</a>.</div></div>');
       if (gs.length && (!filtros.sit || filtros.sit === 'concluidas')) alvo.insertAdjacentHTML('beforeend', '<div class="notice" style="margin-top:12px">' + ic('projetos') + '<div>' + gs.length + (gs.length > 1 ? ' ações terminadas estão guardadas' : ' ação terminada está guardada') + ' na pasta do projeto: ' + gs.map(function (t) { return t.projetoId; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).map(function (x) { return '<a href="#/projetos/' + x + '">' + esc(V.projeto(x).nome) + '</a>'; }).join(', ') + '.</div></div>');
       if (filtros.vista === 'kanban') ligarKanban(alvo, desenhar);
     }

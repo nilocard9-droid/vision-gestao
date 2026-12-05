@@ -534,7 +534,12 @@
   /* eixo › projeto › ação: o que falta em cada nível, tudo clicável para completar */
   function porEixoHtml(ver, a, cor, f) {
     var e = E(), grupos = e.eixos.map(function (ex) { return { ex: ex, ps: [] }; }), sem = { ex: null, ps: [] };
-    ver.forEach(function (x) { var ex = ES.eixosDoProjeto(x.p)[0], g = ex && grupos.find(function (y) { return y.ex === ex; }); (g || sem).ps.push(x); });
+    /* mesma regra do card do eixo no Mapa Estratégico: o projeto aparece em cada eixo cujos KPIs ele move */
+    ver.forEach(function (x) {
+      var ks = ES.kpisDoProjeto(x.p), achou = false;
+      grupos.forEach(function (g) { var obs = e.objetivos.filter(function (o) { return o.eixoId === g.ex.id; }); if (ks.some(function (k) { return obs.some(function (o) { return o.id === k.objetivoId; }); })) { g.ps.push(x); achou = true; } });
+      if (!achou) sem.ps.push(x);
+    });
     if (sem.ps.length) grupos.push(sem);
     var pend = function (y) { return !y.ok && ['Sem KPI', 'Sem KPI para medir', 'Sem ações'].indexOf(y.falta) < 0 && ['resp', 'prazoAcao', 'acaoKpi', 'atraso'].indexOf(y.id) < 0; };
     return '<div class="alin-eixos">' + grupos.map(function (g) {
@@ -767,8 +772,43 @@
     return '<details class="estr-campo"' + (marc.length ? '' : ' open') + '><summary>' + ic('alvo') + 'Alinhamento estratégico <small class="muted">— KPIs que este projeto move (' + marc.length + ')</small></summary><div class="estr-campo-l">' + e.eixos.concat([{ id: '', nome: 'Sem eixo', cor: '#8A99A6' }]).map(function (ex) {
       var obs = e.objetivos.filter(function (o) { return (o.eixoId || '') === ex.id; }); var ks = e.kpis.filter(function (k) { return obs.some(function (o) { return o.id === k.objetivoId; }); }); if (!ks.length) return '';
       return '<div><b style="color:' + esc(ex.cor) + '">■ ' + esc(ES.nomeEixo(ex)) + '</b>' + ks.map(function (k) { return '<label class="row" style="gap:8px;padding:2px 6px"><input type="checkbox" name="kpiIds" value="' + k.id + '"' + (marc.indexOf(k.id) >= 0 ? ' checked' : '') + '>' + esc(k.nome) + ' <small class="muted">' + esc((ES.setor(k.setorId) || {}).nome || '') + '</small></label>'; }).join('') + '</div>';
-    }).join('') + '</div></details>';
+    }).join('') + '</div>' + ES.blocoNovoKpi() + '</details>';
   };
+  /* criar KPI sem sair da caixa do projeto: o KPI novo já entra marcado no projeto */
+  ES.podeCriarKpi = function () { return ES.podeEditar() || !!(V.eu && V.eu.global && V.modoDemo); };
+  ES.blocoNovoKpi = function () {
+    var e = ES.dados(); if (!e) return '';
+    if (!ES.podeCriarKpi()) return '<p class="muted" style="font-size:12.5px;margin:8px 0 0">' + ic('alvo', 'ic-sm') + 'Precisa de um KPI que não está na lista? Peça à Direção para criar no Planejamento Estratégico.</p>';
+    var op = function (l, vz) { return '<option value="">' + vz + '</option>' + l.map(function (x) { return '<option value="' + x.id + '">' + esc(x.nome) + '</option>'; }).join(''); };
+    return '<div class="novo-kpi"><button type="button" class="btn sm gold" data-novo-kpi-abre>' + ic('mais', 'ic-sm') + ic('alvo', 'ic-sm') + 'Criar KPI para este projeto</button>' +
+      '<div class="novo-kpi-f" hidden><div class="grid g2"><label class="field"><span>Nome do KPI *</span><input class="input" data-nk="nome" placeholder="Ex.: Taxa de ocupação de leitos"></label>' +
+      '<label class="field"><span>Objetivo estratégico *</span><select class="input" data-nk="objetivoId">' + op(e.objetivos.map(function (o) { var ex = ES.eixo(o.eixoId); return { id: o.id, nome: (ex ? 'Eixo ' + ES.numEixo(ex) + ' · ' : '') + o.nome }; }), '— escolha —') + '</select></label></div>' +
+      '<div class="grid g3"><label class="field"><span>Setor</span><select class="input" data-nk="setorId">' + op(e.setores, '—') + '</select></label><label class="field"><span>Meta *</span><input class="input" type="number" step="any" data-nk="meta"></label><label class="field"><span>Unidade</span><input class="input" data-nk="unidade" placeholder="%, dias, R$..."></label></div>' +
+      '<div class="row" style="gap:8px;justify-content:flex-end"><button type="button" class="btn sm" data-novo-kpi-cancela>Cancelar</button><button type="button" class="btn sm primary" data-novo-kpi-salva>' + ic('check', 'ic-sm') + 'Criar e marcar no projeto</button></div></div></div>';
+  };
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('[data-novo-kpi-abre], [data-novo-kpi-cancela], [data-novo-kpi-salva]'); if (!b || !V.eu) return;
+    ev.preventDefault(); ev.stopPropagation();
+    var box = b.closest('.novo-kpi'), f = box.querySelector('.novo-kpi-f'), abre = box.querySelector('[data-novo-kpi-abre]');
+    if (b.hasAttribute('data-novo-kpi-abre')) { f.hidden = false; abre.hidden = true; f.querySelector('[data-nk="nome"]').focus(); return; }
+    if (b.hasAttribute('data-novo-kpi-cancela')) { f.hidden = true; abre.hidden = false; return; }
+    if (!ES.podeCriarKpi()) { V.toast('Só a Direção cria KPIs.'); return; }
+    var v = function (n) { return String(f.querySelector('[data-nk="' + n + '"]').value || '').trim(); };
+    var nome = v('nome'), oid = v('objetivoId'), meta = v('meta');
+    var falta = !nome ? 'nome' : !oid ? 'objetivoId' : meta === '' || !isFinite(+meta) ? 'meta' : '';
+    if (falta) { V.toast('Falta completar: ' + ({ nome: 'o nome do KPI', objetivoId: 'o objetivo estratégico', meta: 'a meta numérica' })[falta] + '.'); var cp = f.querySelector('[data-nk="' + falta + '"]'); cp.classList.add('campo-pendente'); cp.focus(); cp.addEventListener('input', function () { cp.classList.remove('campo-pendente'); }, { once: true }); cp.addEventListener('change', function () { cp.classList.remove('campo-pendente'); }, { once: true }); return; }
+    var e = ES.dados();
+    if (e.kpis.some(function (k) { return k.nome.toLowerCase() === nome.toLowerCase() && k.objetivoId === oid; })) { V.toast('Já existe um KPI com este nome neste objetivo: marque-o na lista.'); return; }
+    var k = { id: V.uid(), nome: nome, objetivoId: oid, setorId: v('setorId'), responsavelId: '', unidade: v('unidade'), polaridade: 'maior', frequencia: 'mensal', meta: +meta, medicoes: [], criadoEm: new Date().toISOString(), criadoPor: V.eu.id };
+    e.kpis.push(k); gravar(e, 'Planejamento: KPI criado no projeto — ' + nome);
+    var o = ES.objetivo(oid), ex = o && ES.eixo(o.eixoId), lista = box.closest('details').querySelector('.estr-campo-l');
+    var lb = document.createElement('label'); lb.className = 'row novo-kpi-ok'; lb.style.cssText = 'gap:8px;padding:2px 6px';
+    lb.innerHTML = '<input type="checkbox" name="kpiIds" value="' + k.id + '" checked>' + esc(nome) + ' <small class="muted">novo' + (ex ? ' · Eixo ' + ES.numEixo(ex) : '') + '</small>';
+    lista.insertBefore(lb, lista.firstChild); lista.scrollTop = 0;
+    ['nome', 'meta', 'unidade'].forEach(function (n) { f.querySelector('[data-nk="' + n + '"]').value = ''; });
+    f.hidden = true; abre.hidden = false;
+    V.toast('KPI "' + nome + '" criado e marcado no projeto. Salve o projeto para gravar o vínculo.');
+  }, true);
   ES.lerProjeto = function (el, o) { if (el.querySelector('[name="kpiIds"]')) o.kpiIds = V.$$('[name="kpiIds"]:checked', el).map(function (c) { return c.value; }); };
   ES.campoTarefa = function (d) {
     var e = ES.dados(); if (!e || !e.kpis.length) return '';
@@ -817,7 +857,7 @@
       return;
     }
     main.insertAdjacentHTML('beforeend',
-      '<div class="row estr-cab"><div class="tabs" role="tablist">' + ABAS_T.map(function (a) { return '<a role="tab" href="#/estrategia?aba=' + a[0] + '" aria-selected="' + (a[0] === aba) + '">' + ic(a[2], 'ic-sm') + a[1] + '</a>'; }).join('') + '</div><span class="spacer"></span>' + botoesTopo + '</div><div data-estr></div>');
+      '<div class="row estr-cab"><div class="tabs" role="tablist">' + ABAS_T.map(function (a) { return '<a role="tab" href="#/estrategia?aba=' + a[0] + '" aria-selected="' + (a[0] === aba) + '">' + ic(a[2], 'ic-sm') + a[1] + '</a>'; }).join('') + '</div><span class="spacer"></span><div class="row estr-botoes"><button class="btn gold" data-baixar-plano title="Baixa o documento oficial do Planejamento Estratégico (PDF); sem ele, gera o PDF com o plano cadastrado no VISION">' + ic('baixar') + 'Baixar planejamento estratégico</button></div></div><div data-estr></div>');
     var c = main.querySelector('[data-estr]');
     ({ visao: visao, mapa: mapa, kpis: kpis, fluxo: fluxo, alinhamento: alinhamentoTela, estrutura: estrutura })[aba](c, params);
     ligarTopo(main);
@@ -829,7 +869,20 @@
     if (q('[data-imp-xl]')) q('[data-imp-xl]').onclick = ES.importarExcel;
     if (q('[data-modelo]')) q('[data-modelo]').onclick = function () { ES.excel(ES.dados() ? 'modelo' : 'vazio'); };
     if (q('[data-xl-fluxo]')) q('[data-xl-fluxo]').onclick = function () { V.toast('Montando o Excel…'); ES.excel(); };
+    if (q('[data-baixar-plano]')) q('[data-baixar-plano]').onclick = ES.baixarPlano;
   }
+  /* baixar o planejamento: o PDF oficial, se estiver na pasta; senão, o PDF montado com os dados do VISION */
+  ES.baixarPlano = function () {
+    var e = ES.dados(); if (!e) { V.toast('Ainda não há planejamento cadastrado.'); return; }
+    var gerar = function () { X.pdf(e.titulo || 'Planejamento Estratégico', 'Planejamento estratégico · ' + (V.S.org.nome || ''), relatorioHtml()); };
+    var url = e.documentoOficial && /^[\w\/.-]+\.pdf$/i.test(e.documentoOficial) ? e.documentoOficial : '';
+    if (!url) return gerar();
+    fetch(url, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+      if (!r.ok) return gerar();
+      var a = document.createElement('a'); a.href = url; a.download = 'Planejamento-Estrategico.pdf'; document.body.appendChild(a); a.click(); a.remove();
+      V.registrar && V.registrar('Planejamento estratégico baixado', e.titulo || ''); V.toast('Documento oficial baixado.');
+    }).catch(gerar);
+  };
   function detalheObj(id) {
     var o = ES.objetivo(id); if (!o) return; var e = E(), ks = e.kpis.filter(function (k) { return k.objetivoId === o.id; }), causas = e.objetivos.filter(function (x) { return (x.contribuiPara || []).indexOf(o.id) >= 0; });
     V.janela({ titulo: o.nome, corpo: '<div class="row" style="gap:6px;flex-wrap:wrap"><span class="badge" style="background:' + persp(o.perspectiva).cor + ';color:#fff">' + esc(persp(o.perspectiva).nome) + '</span>' + (ES.eixo(o.eixoId) ? '<span class="badge" style="background:' + esc(ES.eixo(o.eixoId).cor) + ';color:#fff">' + esc(ES.eixo(o.eixoId).nome) + '</span>' : '') + '</div>' + (o.descricao ? '<p>' + esc(o.descricao) + '</p>' : '') +
@@ -1015,8 +1068,8 @@
           (ps.length ? '<details class="estr-projs-d"><summary>' + ic('projetos', 'ic-sm') + 'Projetos do eixo (' + ps.length + ')</summary><ul class="estr-projs">' + ps.map(function (p) { var pr = V.progressoProjeto(p.id); return '<li><span class="row" style="gap:6px"><a href="#/projetos/' + p.id + '">' + esc(p.nome) + '</a><span class="spacer"></span><small class="num muted">' + pr + '% concluído</small></span>' + V.barra(pr) + '</li>'; }).join('') + '</ul></details>' : '<small class="muted">Nenhum projeto ligado a este eixo.</small>') + '<span class="estr-eixo-ver">' + ic('grafico', 'ic-sm') + 'Ver os ' + ks.length + ' KPIs do eixo ›</span></div>';
       }).join('') + '</div>' +
       '<h2 class="sec-title">' + ic('alerta') + 'Pendências de alinhamento' + (ES.podeEditar() && (a.projSemKpi.length || a.acSem.length) ? '<span class="spacer"></span><button class="btn ai-btn sm" data-alinhar>' + ic('ia', 'ic-sm') + 'Alinhar com IA</button>' : '') + '</h2>' +
-      '<div class="grid g2">' + pend('Objetivos sem KPI', a.objSemKpi.map(function (o) { return '<a href="#" data-obj-pend="' + o.id + '" title="Clique para completar">' + esc(o.nome) + '</a>'; })) + pend('KPIs sem projeto (sem plano de ação)', a.kpiSemProj.map(function (k) { return '<a href="#" data-kpi-pend="' + k.id + '" title="Clique para completar">' + esc(k.nome) + '</a>'; })) +
-        pend('Projetos sem KPI', a.projSemKpi.map(function (p) { return '<a href="#" data-resolver="' + p.id + '|kpi" title="Clique para completar">' + esc(p.nome) + '</a>'; })) + pend('Ações sem KPI', a.acSem.slice(0, 15).map(function (t) { return '<a href="#" data-acao-pend="' + t.id + '|acaoKpi" title="Clique para completar">' + esc(t.titulo) + '</a>'; }).concat(a.acSem.length > 15 ? ['+ ' + (a.acSem.length - 15) + ' outras'] : [])) + '</div>';
+      '<div class="grid g2">' + pend('Objetivos sem KPI', a.objSemKpi.length, a.objSemKpi.map(function (o) { return '<a href="#" data-obj-pend="' + o.id + '" title="Clique para completar">' + esc(o.nome) + '</a>'; })) + pend('KPIs sem projeto (sem plano de ação)', a.kpiSemProj.length, a.kpiSemProj.map(function (k) { return '<a href="#" data-kpi-pend="' + k.id + '" title="Clique para completar">' + esc(k.nome) + '</a>'; })) +
+        pend('Projetos sem KPI', a.projSemKpi.length, a.projSemKpi.map(function (p) { return '<a href="#" data-resolver="' + p.id + '|kpi" title="Clique para completar">' + esc(p.nome) + '</a>'; })) + pend('Ações sem KPI', a.acSem.length, a.acSem.slice(0, 15).map(function (t) { return '<a href="#" data-acao-pend="' + t.id + '|acaoKpi" title="Clique para completar">' + esc(t.titulo) + '</a>'; }).concat(a.acSem.length > 15 ? ['+ ' + (a.acSem.length - 15) + ' outras'] : [])) + '</div>';
     var al = c.querySelector('[data-alinhar]'); if (al) al.onclick = ES.alinharComIA;
     V.$$('[data-eixo]', c).forEach(function (card) { var abre = function (ev) { if (ev.target.closest('a, summary, details')) return; ES.detalheEixo(card.dataset.eixo); }; card.onclick = abre; card.onkeydown = function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abre(ev); } }; });
     var ip = c.querySelector('[data-imp-plano]'); if (ip) ip.onclick = ES.escolherImportacao;
@@ -1024,7 +1077,7 @@
     c.querySelector('[data-projetos-plano]').onclick = ES.sugerirProjetos;
     X.saida(c.querySelector('.estr-hero'), function () { return { titulo: e.titulo, subtitulo: 'Planejamento estratégico · ' + (V.S.org.nome || ''), html: relatorioHtml() }; });
   }
-  function pend(t, l) { return '<div class="card"><h3 style="font-size:14.5px;margin:0 0 6px">' + (l.length ? bola('warn') : bola('ok')) + t + ' <span class="muted">(' + l.length + ')</span></h3>' + (l.length ? '<ul class="estr-pend">' + l.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' : '<small class="muted">Nada pendente.</small>') + '</div>'; }
+  function pend(t, n, l) { return '<div class="card"><h3 style="font-size:14.5px;margin:0 0 6px">' + (n ? bola('warn') : bola('ok')) + t + ' <span class="muted">(' + n + ')</span></h3>' + (l.length ? '<ul class="estr-pend">' + l.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' : '<small class="muted">Nada pendente.</small>') + '</div>'; }
   function relatorioHtml() {
     var e = E(), t = function (cab, ls) { return X.tabelaHtml([cab].concat(ls)); };
     return '<h2>Identidade</h2><p><b>Missão:</b> ' + esc(e.missao || '—') + '</p><p><b>Visão:</b> ' + esc(e.visao || '—') + '</p><p><b>Valores:</b> ' + esc((e.valores || []).join('; ') || '—') + '</p><p><b>Índice de alinhamento:</b> ' + ES.alinhamento().indice + '%</p>' +
