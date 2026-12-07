@@ -852,15 +852,15 @@
       (e ? '<button class="btn gold" data-xl-fluxo>' + ic('planilha') + 'Fluxograma em Excel</button>' : '') + '</div>';
     if (!e) {
       main.insertAdjacentHTML('beforeend', '<div class="card estr-vazio"><div class="estr-vazio-ic">' + ic('alvo') + '</div><h2>Planejamento Estratégico</h2><p>Monte o encadeamento completo: <b>missão e visão → eixos → objetivos do Balanced Scorecard → KPIs por setor → projetos → ações</b>. Tudo ligado, com farol de metas e fluxograma em Excel e PDF.</p>' +
-        (ed ? '<div class="row" style="justify-content:center;flex-wrap:wrap;gap:8px"><button class="btn primary" data-zero>' + ic('editar') + 'Começar do zero</button>' + botoesTopo.replace('<div class="row estr-botoes">', '').replace(/<\/div>$/, '') + '</div>' : '<p class="muted">A direção ainda não cadastrou o planejamento.</p>') + '<div class="row" style="justify-content:center;margin-top:10px"><button class="btn" data-baixar-plano>' + ic('baixar') + 'Baixar planejamento estratégico</button></div></div>');
+        (ed ? '<div class="row" style="justify-content:center;flex-wrap:wrap;gap:8px"><button class="btn primary" data-zero>' + ic('editar') + 'Começar do zero</button>' + botoesTopo.replace('<div class="row estr-botoes">', '').replace(/<\/div>$/, '') + '</div>' : '<p class="muted">A direção ainda não cadastrou o planejamento.</p>') + '<div class="row" style="justify-content:center;flex-wrap:wrap;gap:8px;margin-top:10px">' + ES.botoesAnexo() + '<button class="btn" data-baixar-plano>' + ic('baixar') + 'Baixar planejamento estratégico</button></div></div>');
       ligarTopo(main);
       var z = main.querySelector('[data-zero]'); if (z) z.onclick = function () { V.S.config.estrategia = ES.vazio(); ES.editar('identidade'); };
-      var bx = main.querySelector('[data-baixar-plano]'); if (bx) bx.onclick = ES.baixarPlano;
+      var bx = main.querySelector('[data-baixar-plano]'); if (bx) bx.onclick = ES.baixarPlano; ES.ligarAnexos(main);
       var ofi = main.querySelector('[data-oficial]'); if (ofi) ofi.onclick = function () { var r = ES.carregarOficial(); V.toast('Planejamento oficial carregado: ' + r.eixos.length + ' eixos, ' + r.objetivos.length + ' objetivos, ' + r.kpis.length + ' KPIs.'); V.rota(); };
       return;
     }
     main.insertAdjacentHTML('beforeend',
-      '<div class="row estr-cab"><div class="tabs" role="tablist">' + ABAS_T.map(function (a) { return '<a role="tab" href="#/estrategia?aba=' + a[0] + '" aria-selected="' + (a[0] === aba) + '">' + ic(a[2], 'ic-sm') + a[1] + '</a>'; }).join('') + '</div><span class="spacer"></span><div class="row estr-botoes"><button class="btn gold" data-baixar-plano title="Baixa o documento oficial do Planejamento Estratégico (PDF); sem ele, gera o PDF com o plano cadastrado no VISION">' + ic('baixar') + 'Baixar planejamento estratégico</button></div></div><div data-estr></div>');
+      '<div class="row estr-cab"><div class="tabs" role="tablist">' + ABAS_T.map(function (a) { return '<a role="tab" href="#/estrategia?aba=' + a[0] + '" aria-selected="' + (a[0] === aba) + '">' + ic(a[2], 'ic-sm') + a[1] + '</a>'; }).join('') + '</div><span class="spacer"></span><div class="row estr-botoes"><button class="btn gold" data-baixar-plano title="Baixa o documento oficial do Planejamento Estratégico (PDF); sem ele, gera o PDF com o plano cadastrado no VISION">' + ic('baixar') + 'Baixar planejamento estratégico</button>' + ES.botoesAnexo() + '</div></div><div data-estr></div>');
     var c = main.querySelector('[data-estr]');
     ({ visao: visao, mapa: mapa, kpis: kpis, fluxo: fluxo, alinhamento: alinhamentoTela, estrutura: estrutura })[aba](c, params);
     ligarTopo(main);
@@ -873,10 +873,44 @@
     if (q('[data-modelo]')) q('[data-modelo]').onclick = function () { ES.excel(ES.dados() ? 'modelo' : 'vazio'); };
     if (q('[data-xl-fluxo]')) q('[data-xl-fluxo]').onclick = function () { V.toast('Montando o Excel…'); ES.excel(); };
     if (q('[data-baixar-plano]')) q('[data-baixar-plano]').onclick = ES.baixarPlano;
+    ES.ligarAnexos(main);
   }
-  /* baixar o planejamento: o PDF oficial, se estiver na pasta; senão, o PDF montado com os dados do VISION */
+  /* anexos do planejamento: o arquivo original do plano e o dashboard do hospital (como na demonstração) */
+  ES.anexos = function () { return V.S.config.anexosEstrategia || {}; };
+  ES.podeAnexar = function () { return V.podeAdministrar(); };
+  ES.anexar = function (tipo) {
+    escolherArquivo('.pdf,.docx,.doc,.xlsx,.xls,.pptx,.ppt,.png,.jpg,.jpeg', false, function (fs) {
+      var f = fs && (fs[0] || fs); if (!f || !f.name) return;
+      if (f.size > 50 * 1024 * 1024) { V.toast('Arquivo grande demais (máximo 50 MB).'); return; }
+      var id = 'estr-' + tipo + '-' + V.uid(), ant = ES.anexos()[tipo], nome = tipo === 'plano' ? 'Plano estratégico' : 'Dashboard';
+      V.toast('Anexando ' + f.name + '…');
+      V.arq.salvar(id, f).then(function () {
+        var a = Object.assign({}, ES.anexos()); a[tipo] = { id: id, nome: f.name, tipo: f.type || '', tamanho: f.size, em: new Date().toISOString(), por: V.eu.id };
+        V.S.config.anexosEstrategia = a; V.salvar(); if (ant && ant.id) V.arq.apagar(ant.id);
+        V.registrar(nome + ' anexado', f.name); V.toast(nome + ' anexado: ' + f.name); V.rota();
+      }).catch(function (e) { V.toast('Não consegui anexar: ' + e.message); });
+    });
+  };
+  ES.baixarAnexo = function (tipo) {
+    var a = ES.anexos()[tipo]; if (!a) return false;
+    V.arq.ler(a.id).then(function (b) { if (!b) { V.toast('Arquivo anexado não encontrado. Anexe de novo.'); return; } V.baixar(a.nome, b); V.registrar('Anexo baixado', a.nome); });
+    return true;
+  };
+  ES.botoesAnexo = function () {
+    var a = ES.anexos(), h = '';
+    if (ES.podeAnexar()) h += '<button class="btn" data-anexar="plano" title="Guarda o arquivo original do plano (PDF, Word, Excel, PowerPoint). O botão Baixar entrega este arquivo.">' + ic('subir') + (a.plano ? 'Trocar plano anexado' : 'Anexar plano estratégico') + '</button>' +
+      '<button class="btn" data-anexar="dash" title="Guarda o arquivo do dashboard do hospital (Excel, PDF, PowerPoint)">' + ic('subir') + (a.dash ? 'Trocar dashboard anexado' : 'Anexar dashboard') + '</button>';
+    if (a.dash) h += '<button class="btn gold" data-baixar-dash title="' + esc(a.dash.nome) + '">' + ic('baixar') + 'Baixar dashboard</button>';
+    return h;
+  };
+  ES.ligarAnexos = function (root) {
+    V.$$('[data-anexar]', root).forEach(function (b) { b.onclick = function () { ES.anexar(b.dataset.anexar); }; });
+    var d = root.querySelector('[data-baixar-dash]'); if (d) d.onclick = function () { ES.baixarAnexo('dash'); };
+  };
+  /* baixar o planejamento: o arquivo anexado; senão o PDF oficial da pasta; senão o PDF montado com os dados do VISION */
   ES.baixarPlano = function () {
-    var e = ES.dados(); if (!e || !(e.eixos || []).length) { V.toast(ES.podeEditar() ? 'Ainda não há planejamento para baixar. Cadastre-o primeiro: Importar documentos (PDF/Word do plano) ou Importar Excel.' : 'Ainda não há planejamento para baixar: a Direção precisa cadastrá-lo.'); return; }
+    if (ES.baixarAnexo('plano')) return;
+    var e = ES.dados(); if (!e || !(e.eixos || []).length) { V.toast(ES.podeAnexar() ? 'Ainda não há plano para baixar. Clique em Anexar plano estratégico e escolha o arquivo do plano.' : 'Ainda não há planejamento para baixar: a Direção precisa cadastrá-lo.'); return; }
     var gerar = function () { X.pdf(e.titulo || 'Planejamento Estratégico', 'Planejamento estratégico · ' + (V.S.org.nome || ''), relatorioHtml()); };
     var url = e.documentoOficial && /^[\w\/.-]+\.pdf$/i.test(e.documentoOficial) ? e.documentoOficial : '';
     if (!url) return gerar();
