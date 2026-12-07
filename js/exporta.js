@@ -6,7 +6,9 @@
   var CDN = {
     xlsx: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
     mermaid: 'https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js',
-    mammoth: 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js'
+    mammoth: 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js',
+    pdfjs: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+    pdfjsWorker: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'
   };
   X.CDN = CDN;
 
@@ -136,6 +138,33 @@
   };
 
   /* ----- leitura de anexos para a IA ----- */
+  /* texto INTEGRAL de um arquivo, página a página (PDF) ou em partes (Word, planilha, texto). Nada é cortado.
+     escaneado = true quando o arquivo não tem texto (imagem ou PDF digitalizado): aí não dá para conferir palavra por palavra. */
+  X.textoIntegral = function (file) {
+    var nome = file.name, tipo = file.type || '', ext = (nome.split('.').pop() || '').toLowerCase();
+    var partes = function (t, n) { var out = [], s = String(t || ''); n = n || 4000; while (s.length) { var c = s.length <= n ? s.length : Math.max(s.lastIndexOf('\n', n), n / 2); out.push(s.slice(0, c)); s = s.slice(c); } return out.length ? out : ['']; };
+    if (/^image\//.test(tipo)) return Promise.resolve({ nome: nome, paginas: [], escaneado: true });
+    if (tipo === 'application/pdf' || ext === 'pdf') return Promise.all([V.carregarScript(CDN.pdfjs), V.lerArquivo(file, 'buffer')]).then(function (r) {
+      var lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = CDN.pdfjsWorker;
+      return lib.getDocument({ data: new Uint8Array(r[1]) }).promise.then(function (doc) {
+        var ps = []; for (var i = 1; i <= doc.numPages; i++) ps.push(i);
+        return ps.reduce(function (pr, n) { return pr.then(function (acc) { return doc.getPage(n).then(function (pg) { return pg.getTextContent(); }).then(function (tc) {
+          var t = '', y = null; tc.items.forEach(function (it) { var yy = it.transform ? Math.round(it.transform[5]) : y; if (y != null && yy !== y && !/\n$/.test(t)) t += '\n'; t += it.str; if (it.hasEOL) t += '\n'; y = yy; });
+          acc.push(t.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim()); return acc; }); }); }, Promise.resolve([])).then(function (pags) {
+          var total = pags.join('').replace(/\s/g, '').length; return { nome: nome, paginas: pags, escaneado: total < 30 * Math.max(1, pags.length) };
+        });
+      });
+    });
+    if (/xlsx?$|ods$/.test(ext)) return Promise.all([V.carregarScript(CDN.xlsx), V.lerArquivo(file, 'buffer')]).then(function (r) {
+      var wb = XLSX.read(r[1], { type: 'array' }), pags = [];
+      wb.SheetNames.forEach(function (n) { partes(XLSX.utils.sheet_to_csv(wb.Sheets[n]), 6000).forEach(function (p) { pags.push('[Aba ' + n + ']\n' + p); }); });
+      return { nome: nome, paginas: pags, escaneado: false };
+    });
+    if (ext === 'docx') return Promise.all([V.carregarScript(CDN.mammoth), V.lerArquivo(file, 'buffer')]).then(function (r) {
+      return window.mammoth.extractRawText({ arrayBuffer: r[1] }).then(function (x) { return { nome: nome, paginas: partes(x.value), escaneado: !String(x.value).trim() }; });
+    });
+    return V.lerArquivo(file, 'texto').then(function (t) { return { nome: nome, paginas: partes(t), escaneado: !String(t).trim() }; });
+  };
   X.lerParaIA = function (file) {
     var nome = file.name, tipo = file.type || '', ext = (nome.split('.').pop() || '').toLowerCase();
     if (/^image\//.test(tipo)) return V.lerArquivo(file).then(function (u) { return { tipo: 'imagem', mime: tipo, dados: u.split(',')[1], nome: nome }; });

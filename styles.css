@@ -1133,3 +1133,11 @@ label.campo-pendente { background: rgba(214, 69, 65, .12); }
 .card-status .sub-graf { margin: 10px 0 0; }
 .pz-link { cursor: pointer; } .pz-link path, .pz-link circle { transition: opacity .15s, transform .15s; transform-origin: 110px 105px; }
 .pz-link:hover path, .pz-link:hover circle { opacity: .85; transform: scale(1.04); }
+
+/* conformidade do plano (Alinhamento) */
+.conf-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin-bottom:14px}
+.conf-col h3{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.conf-col details{border-top:1px solid var(--line);padding:6px 0}
+.conf-col summary{cursor:pointer;font-size:14px}
+.conf-lista{margin:6px 0 0;padding-left:18px;font-size:13px;max-height:340px;overflow:auto}
+.conf-lista li{margin:0 0 6px}
