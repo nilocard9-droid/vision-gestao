@@ -852,9 +852,10 @@
       (e ? '<button class="btn gold" data-xl-fluxo>' + ic('planilha') + 'Fluxograma em Excel</button>' : '') + '</div>';
     if (!e) {
       main.insertAdjacentHTML('beforeend', '<div class="card estr-vazio"><div class="estr-vazio-ic">' + ic('alvo') + '</div><h2>Planejamento Estratégico</h2><p>Monte o encadeamento completo: <b>missão e visão → eixos → objetivos do Balanced Scorecard → KPIs por setor → projetos → ações</b>. Tudo ligado, com farol de metas e fluxograma em Excel e PDF.</p>' +
-        (ed ? '<div class="row" style="justify-content:center;flex-wrap:wrap;gap:8px"><button class="btn primary" data-zero>' + ic('editar') + 'Começar do zero</button>' + botoesTopo.replace('<div class="row estr-botoes">', '').replace(/<\/div>$/, '') + '</div>' : '<p class="muted">A direção ainda não cadastrou o planejamento.</p>') + '</div>');
+        (ed ? '<div class="row" style="justify-content:center;flex-wrap:wrap;gap:8px"><button class="btn primary" data-zero>' + ic('editar') + 'Começar do zero</button>' + botoesTopo.replace('<div class="row estr-botoes">', '').replace(/<\/div>$/, '') + '</div>' : '<p class="muted">A direção ainda não cadastrou o planejamento.</p>') + '<div class="row" style="justify-content:center;margin-top:10px"><button class="btn" data-baixar-plano>' + ic('baixar') + 'Baixar planejamento estratégico</button></div></div>');
       ligarTopo(main);
       var z = main.querySelector('[data-zero]'); if (z) z.onclick = function () { V.S.config.estrategia = ES.vazio(); ES.editar('identidade'); };
+      var bx = main.querySelector('[data-baixar-plano]'); if (bx) bx.onclick = ES.baixarPlano;
       var ofi = main.querySelector('[data-oficial]'); if (ofi) ofi.onclick = function () { var r = ES.carregarOficial(); V.toast('Planejamento oficial carregado: ' + r.eixos.length + ' eixos, ' + r.objetivos.length + ' objetivos, ' + r.kpis.length + ' KPIs.'); V.rota(); };
       return;
     }
@@ -875,7 +876,7 @@
   }
   /* baixar o planejamento: o PDF oficial, se estiver na pasta; senão, o PDF montado com os dados do VISION */
   ES.baixarPlano = function () {
-    var e = ES.dados(); if (!e) { V.toast('Ainda não há planejamento cadastrado.'); return; }
+    var e = ES.dados(); if (!e || !(e.eixos || []).length) { V.toast(ES.podeEditar() ? 'Ainda não há planejamento para baixar. Cadastre-o primeiro: Importar documentos (PDF/Word do plano) ou Importar Excel.' : 'Ainda não há planejamento para baixar: a Direção precisa cadastrá-lo.'); return; }
     var gerar = function () { X.pdf(e.titulo || 'Planejamento Estratégico', 'Planejamento estratégico · ' + (V.S.org.nome || ''), relatorioHtml()); };
     var url = e.documentoOficial && /^[\w\/.-]+\.pdf$/i.test(e.documentoOficial) ? e.documentoOficial : '';
     if (!url) return gerar();
