@@ -72,6 +72,7 @@
         if (r.ata) pr.file('ATA.html', '<!doctype html><meta charset="utf-8"><title>ATA — ' + esc(r.titulo) + '</title><body style="font:15px/1.6 Segoe UI,Arial;max-width:820px;margin:30px auto">' + V.md(r.ata) + '</body>');
         if (r.transcricao) pr.file('Transcrição.txt', r.transcricao);
         if (r.audioId) tarefasArq.push(V.arq.ler(r.audioId).then(function (b) { if (b) pr.file('Gravação.' + (((b.type || 'audio/webm').split('/')[1] || 'webm').split(';')[0]), b); }));
+        (r.audiosAnteriores || []).forEach(function (aid, n) { tarefasArq.push(V.arq.ler(aid).then(function (b) { if (b) pr.file('Gravação anterior ' + (n + 1) + '.' + (((b.type || 'audio/webm').split('/')[1] || 'webm').split(';')[0]), b); })); });
       });
       /* briefing em PDF */
       tarefasArq.push(V.BRIEF.projeto(p).then(function (pdf) { raiz.file(pdf.nome, pdf.blob); }).catch(function () { /* sem internet para o gerador de PDF: segue sem ele */ }));

@@ -53,8 +53,10 @@
     return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(spec.titulo || 'Gráfico') + '">' + g + '</svg>';
   }
   function pizza(spec) {
-    var s0 = spec.series[0], vals = s0.valores.map(function (v) { return +v || 0; }), tot = vals.reduce(function (a, b) { return a + b; }, 0) || 1;
+    /* soma = total real (mostrado); tot = divisor seguro. Antes o centro mostrava "1" com zero itens. */
+    var s0 = spec.series[0], vals = s0.valores.map(function (v) { return +v || 0; }), soma = vals.reduce(function (a, b) { return a + b; }, 0), tot = soma || 1;
     var R = 90, r = spec.tipo === 'pizza' ? 0 : 56, cx = 110, cy = 105, a0 = -Math.PI / 2, g = '';
+    if (!soma) g += '<circle cx="' + cx + '" cy="' + cy + '" r="' + ((R + r) / 2) + '" fill="none" stroke="var(--line)" stroke-width="' + (R - r) + '" opacity=".5"><title>Nenhum item</title></circle>';
     var lk = function (i) { var h = spec.links && spec.links[i]; return typeof h === 'string' && /^#\/[\w\/?=&%.-]*$/.test(h) ? h : ''; };
     vals.forEach(function (v, i) {
       if (!v) return; var a1 = a0 + 2 * Math.PI * v / tot, large = a1 - a0 > Math.PI ? 1 : 0, c = corOk(s0.cores && s0.cores[i], PALETA[i % PALETA.length]);
@@ -67,7 +69,7 @@
       if (lk(i)) g = g.slice(0, ini) + '<a href="' + esc(lk(i)) + '" class="pz-link"><title>' + esc(spec.rotulos[i] + ': ' + fmt(v) + ' — clique para ver') + '</title>' + g.slice(ini) + '</a>';
       a0 = a1;
     });
-    if (r) g += '<text x="' + cx + '" y="' + (cy + 2) + '" text-anchor="middle" style="font:600 30px var(--serif);fill:var(--ink)">' + fmt(tot) + '</text><text x="' + cx + '" y="' + (cy + 22) + '" text-anchor="middle">' + esc(spec.centro || 'total') + '</text>';
+    if (r) g += '<text x="' + cx + '" y="' + (cy + 2) + '" text-anchor="middle" style="font:600 30px var(--serif);fill:var(--ink)">' + fmt(soma) + '</text><text x="' + cx + '" y="' + (cy + 22) + '" text-anchor="middle">' + esc(spec.centro || 'total') + '</text>';
     var leg = spec.rotulos.map(function (rot, i) { return '<' + (lk(i) ? 'a href="' + esc(lk(i)) + '" class="pz-leg" title="Ver as ações: ' + esc(rot) + '"' : 'div') + ' style="display:flex;align-items:center;gap:8px;font-size:13px;padding:3px 0' + (spec.alerta === i ? ';color:#E5534B;font-weight:700' : '') + '"><i style="width:10px;height:10px;border-radius:3px;background:' + corOk(s0.cores && s0.cores[i], PALETA[i % PALETA.length]) + '"></i><span style="flex:1">' + esc(rot) + '</span><b class="num">' + fmt(vals[i]) + '</b><span class="muted num" style="width:40px;text-align:right">' + Math.round(vals[i] * 100 / tot) + '%</span></' + (lk(i) ? 'a' : 'div') + '>'; }).join('');
     if (spec.vertical) return '<div class="pz-vert"><svg viewBox="0 0 220 210" role="img" aria-label="' + esc(spec.titulo || 'Gráfico de pizza') + '">' + g + '</svg><div class="pz-vert-leg">' + leg + '</div></div>';
     return '<div style="display:grid;grid-template-columns:minmax(150px,220px) 1fr;gap:16px;align-items:center"><svg viewBox="0 0 220 210" role="img" aria-label="' + esc(spec.titulo || 'Gráfico de pizza') + '">' + g + '</svg><div>' + leg + '</div></div>';
@@ -169,7 +171,10 @@
   V.grafico = function (spec) {
     try {
       if (!spec || !spec.rotulos || !spec.series || !spec.series.length) return '<div class="empty">Sem dados para o gráfico.</div>';
-      var t = spec.tipo || 'barras', svg = t === 'rosca3d' ? rosca3d(spec) : t === 'pizza' || t === 'rosca' ? pizza(spec) : t === 'linha' ? linha(spec) : t === 'barras-h' ? barrasH(spec) : barras(spec);
+      var t = spec.tipo || 'barras';
+      /* barras/linhas tudo zero: eixo inventado (0-4, 0,3...) sem dado nenhum. Mostra aviso honesto. */
+      if (t !== 'pizza' && t !== 'rosca' && t !== 'rosca3d' && !spec.series.some(function (s) { return (s.valores || []).some(function (v) { return +v; }); })) return '<div class="empty">' + esc(spec.vazio || 'Nada a mostrar ainda: todos os valores estão zerados.') + '</div>';
+      var svg =t === 'rosca3d' ? rosca3d(spec) : t === 'pizza' || t === 'rosca' ? pizza(spec) : t === 'linha' ? linha(spec) : t === 'barras-h' ? barrasH(spec) : barras(spec);
       return '<div class="chart">' + svg + (spec.nota ? '<p class="muted ch-nota">' + esc(spec.nota) + '</p>' : '') + '</div>';
     } catch (e) { return '<div class="notice bad">Gráfico inválido: ' + esc(e.message) + '</div>'; }
   };

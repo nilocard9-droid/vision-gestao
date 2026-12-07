@@ -9,6 +9,8 @@
   var VOZ = V.VOZ = {};
   var TJS = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.2';
   var MODELO_VOZ = 'Xenova/wavlm-base-plus-sv';
+  /* transcritor local: 'small' (mais fiel, ~250 MB na 1ª vez) ou 'base' (mais rápido, ~80 MB) */
+  function modeloAsr() { var m = ((V.S.config || {}).transcricao || {}).modeloLocal; return m === 'base' ? 'Xenova/whisper-base' : 'Xenova/whisper-small'; }
   VOZ.LIMIAR_MESMA = 0.86;   // mesma pessoa (recomendado para este modelo)
   VOZ.LIMIAR_PROVAVEL = 0.80;
 
@@ -17,7 +19,7 @@
     var T = null, asr = null, proc = null, xv = null;
     function lib() { return T ? Promise.resolve(T) : import(TJS).then(function (m) { T = m; T.env.allowLocalModels = false; return T; }); }
     function prog(tipo) { return function (p) { if (p.status === 'progress' && p.file && /onnx/.test(p.file)) self.postMessage({ tipo: 'baixando', modelo: tipo, pc: Math.round(p.progress || 0) }); }; }
-    async function getAsr() { await lib(); if (!asr) asr = await T.pipeline('automatic-speech-recognition', 'Xenova/whisper-base', { progress_callback: prog('transcritor') }); return asr; }
+    async function getAsr() { await lib(); if (!asr) asr = await T.pipeline('automatic-speech-recognition', MODELO_ASR, { progress_callback: prog('transcritor') }); return asr; }
     async function getXv() {
       await lib();
       if (!xv) { proc = await T.AutoProcessor.from_pretrained(MODELO_VOZ, { progress_callback: prog('voz') }); xv = await T.WavLMForXVector.from_pretrained(MODELO_VOZ, { progress_callback: prog('voz') }); }
@@ -31,7 +33,7 @@
     function juntar(partes) { // remove palavras repetidas na emenda entre trechos
       var texto = '';
       partes.filter(Boolean).forEach(function (parte) {
-        var a = texto.split(/\s+/).filter(Boolean), b = parte.split(/\s+/).filter(Boolean), corte = 0;
+        var a = texto.split(/[ \t]+/).filter(Boolean), b = parte.split(/[ \t]+/).filter(Boolean), corte = 0;
         for (var k = Math.min(12, a.length, b.length); k >= 1 && !corte; k--) {
           if (a.slice(-k).map(norm).join(' ') === b.slice(0, k).map(norm).join(' ')) corte = k;
           else if (k >= 2) for (var j = 1; j <= 3 && j < b.length && !corte; j++) if (a.slice(-k).map(norm).join(' ') === b.slice(j, j + k).map(norm).join(' ')) corte = j + k;
@@ -40,14 +42,22 @@
       });
       return texto.trim();
     }
-    async function transcrever(dados, aviso) { // trechos de 30 s com 2 s de sobreposição
-      var a = await getAsr(), TAM = 16000 * 30, PASSO = 16000 * 28, partes = [];
+    async function transcrever(dados, aviso) { // trechos de 30 s com 2 s de sobreposição; pausa longa vira parágrafo novo
+      var SR = 16000, a = await getAsr(), TAM = SR * 30, PASSO = SR * 28, texto = '', ultimoFim = -1;
       for (var i = 0; i < dados.length; i += PASSO) {
         var trecho = dados.subarray(i, Math.min(dados.length, i + TAM)); if (trecho.length < 8000) break;
-        var out = await a(trecho, { language: 'portuguese', task: 'transcribe' }); partes.push(String((out && out.text) || '').trim());
+        var out = await a(trecho, { language: 'portuguese', task: 'transcribe', return_timestamps: true });
+        (out.chunks || [{ timestamp: [0, trecho.length / SR], text: out.text }]).forEach(function (ch) {
+          var t0 = i + Math.round(((ch.timestamp && ch.timestamp[0]) || 0) * SR), t1 = i + Math.round(((ch.timestamp && ch.timestamp[1] != null ? ch.timestamp[1] : trecho.length / SR)) * SR);
+          var tx = String(ch.text || '').trim(); if (!tx || t1 <= ultimoFim + SR * 0.3) return; // já transcrito na sobreposição
+          if (!texto) texto = tx;
+          else if (t0 - ultimoFim > SR * 1.2) texto += '\n\n' + tx; // pausa de mais de 1,2 s
+          else texto = juntar([texto, tx]);
+          ultimoFim = Math.max(ultimoFim, t1);
+        });
         if (aviso) aviso(Math.min(dados.length, i + TAM), dados.length);
       }
-      return juntar(partes);
+      return texto.trim();
     }
     async function diarizar(dados) {
       var SR = 16000, WIN = 3 * SR, HOP = Math.round(1.5 * SR), jan = [];
@@ -124,10 +134,12 @@
       } catch (err) { asr = null; xv = null; self.postMessage({ tipo: 'erro', msg: String((err && err.message) || err) }); }
     };
   }
-  var worker = null, ocupado = Promise.resolve();
+  var worker = null, workerModelo = '', ocupado = Promise.resolve();
   function obterWorker() {
+    if (worker && workerModelo !== modeloAsr()) { worker.terminate(); worker = null; } // trocou o modelo nas Configurações
     if (!worker) {
-      var codigo = 'var TJS = ' + JSON.stringify(TJS) + ', MODELO_VOZ = ' + JSON.stringify(MODELO_VOZ) + ';\n(' + workerMain.toString() + ')();';
+      workerModelo = modeloAsr();
+      var codigo = 'var TJS = ' + JSON.stringify(TJS) + ', MODELO_VOZ = ' + JSON.stringify(MODELO_VOZ) + ', MODELO_ASR = ' + JSON.stringify(workerModelo) + ';\n(' + workerMain.toString() + ')();';
       worker = new Worker(URL.createObjectURL(new Blob([codigo], { type: 'text/javascript' })));
     }
     return worker;
@@ -164,6 +176,7 @@
     return tarefa;
   }
 
+  VOZ.lerAudio = lerAudio;
   VOZ.transcrever = function (blob, aoProgresso) {
     var avisar = aoProgresso || function () {};
     avisar('Lendo o áudio…');

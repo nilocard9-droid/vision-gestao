@@ -363,35 +363,127 @@
   IA.testar = function () { return IA.texto('Você é um teste de conexão.', 'Responda apenas: OK', { maxTokens: 2000, esforco: 'low' }); };
 
   /* ----- transcrição de áudio ----- */
-  /* 'auto' = IA única: OpenAI e Gemini transcrevem com a mesma chave; Claude não recebe áudio, então usa o navegador (grátis) */
+  /* 'auto' = IA única: OpenAI e Gemini transcrevem com a mesma chave; o Claude não recebe áudio, então a transcrição
+     é feita no próprio computador ('local', nada sai do hospital). 'navegador' = ao vivo pelo Chrome/Edge (o áudio vai ao Google/Microsoft). */
   IA.provTranscricao = function () {
     var t = V.S.config.transcricao.provedor || 'auto';
     if (t !== 'auto') return t;
-    var p = IA.provedor(); return p === 'openai' || p === 'gemini' ? p : 'navegador';
+    var p = IA.provedor(); return p === 'openai' || p === 'gemini' ? p : 'local';
   };
+  /* nomes e termos que a transcrição costuma errar: pessoas, setores, projetos e o que a reunião informa */
+  IA.glossario = function (extra) {
+    extra = extra || {}; var termos = [], add = function (s) { s = String(s || '').replace(/\s+/g, ' ').trim(); if (s && s.length < 80 && termos.indexOf(s) < 0) termos.push(s); };
+    (extra.participantes || []).forEach(add);
+    add(V.S.org && V.S.org.nome);
+    var es = V.ESTR && V.ESTR.dados && V.ESTR.dados(); if (es) (es.setores || []).forEach(function (s) { add(s.nome); });
+    (V.S.usuarios || []).forEach(function (u) { if (u.ativo !== false) add(u.nome); });
+    (V.projetosVisiveis ? V.projetosVisiveis() : V.S.projetos || []).forEach(function (p) { add(p.nome); });
+    return { termos: termos, titulo: extra.titulo || '', pauta: String(extra.pauta || '').slice(0, 600) };
+  };
+  function promptOpenai(g, anterior) { // limite do modelo: ~220 palavras de contexto
+    var p = (g && g.titulo ? 'Reunião: ' + g.titulo + '. ' : '') + (g && g.termos.length ? 'Nomes e termos: ' + g.termos.join(', ') + '. ' : '');
+    p = p.slice(0, 700); if (anterior) p += ' ' + anterior.slice(-400);
+    return p.trim();
+  }
+  /* áudio em WAV 16 kHz mono (aceito por OpenAI e Gemini), para mandar uma reunião longa em partes */
+  function wav(dados) {
+    var n = dados.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), w = function (o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    for (var i = 0; i < n; i++) { var x = Math.max(-1, Math.min(1, dados[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7FFF, true); }
+    return new Blob([buf], { type: 'audio/wav' });
+  }
+  /* corta em blocos de até 8 min, sempre num momento de silêncio (não corta palavra no meio) */
+  function cortar(dados) {
+    var SR = 16000, MAX = SR * 60 * 8, JAN = SR * 25, partes = [], ini = 0;
+    while (dados.length - ini > MAX) {
+      var alvo = ini + MAX, melhor = alvo, menor = Infinity;
+      for (var p = alvo - JAN; p < alvo; p += SR / 10) { var s = 0; for (var k = p; k < p + SR / 5; k += 8) s += dados[k] * dados[k]; if (s < menor) { menor = s; melhor = p + SR / 10; } }
+      partes.push(dados.subarray(ini, melhor)); ini = melhor;
+    }
+    partes.push(dados.subarray(ini)); return partes;
+  }
+  function transcreverParte(prov, blob, g, anterior) {
+    var t = V.S.config.transcricao;
+    if (prov === 'openai') {
+      var fd = new FormData(), pr = promptOpenai(g, anterior);
+      fd.append('file', blob, 'reuniao.' + ((blob.type.split('/')[1] || 'webm').split(';')[0])); fd.append('model', t.modeloOpenai || 'gpt-4o-transcribe'); fd.append('language', 'pt'); if (pr) fd.append('prompt', pr);
+      return fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { authorization: 'Bearer ' + IA.chave('openai') }, body: fd })
+        .then(function (r) { return r.ok ? r.json() : erroHttp(r, 'openai'); }).then(function (j) { return String(j.text || '').trim(); });
+    }
+    return V.lerArquivo(blob).then(function (url) {
+      var dados = url.split(',')[1], provAnt = cfg().provedor; cfg().provedor = 'gemini';
+      var pedido = 'Transcreva integralmente e literalmente este áudio de reunião em português do Brasil. Regras: não resuma, não omita e não acrescente nada; ' +
+        'use pontuação, acentos e maiúsculas corretos; comece um parágrafo novo a cada pausa longa ou troca de assunto; quando der para distinguir as vozes, comece a fala com "Falante 1:", "Falante 2:"…; ' +
+        'trecho que não dá para entender vira [inaudível].' + (g && g.termos.length ? '\nGrafia correta de nomes e termos que podem aparecer: ' + g.termos.slice(0, 150).join(', ') + '.' : '') +
+        (anterior ? '\nO trecho anterior da reunião terminou assim (só para dar continuidade, não repita): "' + anterior.slice(-300) + '"' : '');
+      return IA.conversar({ sistema: 'Você transcreve reuniões com fidelidade absoluta.', mensagens: [{ papel: 'user', partes: [{ tipo: 'audio', mime: (blob.type || 'audio/webm').split(';')[0], dados: dados }, { tipo: 'texto', texto: pedido }] }] })
+        .finally(function () { cfg().provedor = provAnt; });
+    });
+  }
   /* Whisper rodando no navegador (transformers.js). Na 1ª vez baixa o modelo (~80 MB) e guarda em cache. */
   var TJS = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.2';
   /* transcrição no próprio computador: motor em js/voz.js (processo separado) */
   IA.transcreverLocal = function (blob, aoProgresso) { return V.VOZ.transcrever(blob, aoProgresso); };
-  IA.transcrever = function (blob, aoProgresso) {
-    if (V.LGPD && V.LGPD.cfg().iaPermitida === false && IA.provTranscricao() !== 'navegador') return Promise.reject(new Error('O uso de IA está desligado pela instituição (Configurações › Privacidade).'));
-    var t = V.S.config.transcricao, prov = IA.provTranscricao();
-    if (prov === 'openai') {
-      if (!IA.chave('openai')) return Promise.reject(new Error('Cadastre a chave da OpenAI para transcrever áudio.'));
-      var fd = new FormData(); fd.append('file', blob, 'reuniao.' + ((blob.type.split('/')[1] || 'webm').split(';')[0])); fd.append('model', t.modeloOpenai || 'whisper-1'); fd.append('language', 'pt');
-      return fetch('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { authorization: 'Bearer ' + IA.chave('openai') }, body: fd })
-        .then(function (r) { return r.ok ? r.json() : erroHttp(r, 'openai'); }).then(function (j) { return j.text; });
+  IA.transcrever = function (blob, aoProgresso, opcoes) {
+    var prov = IA.provTranscricao(), g = (opcoes && opcoes.glossario) || null, avisar = aoProgresso || function () {};
+    if (V.LGPD && V.LGPD.cfg().iaPermitida === false && (prov === 'openai' || prov === 'gemini')) return Promise.reject(new Error('O uso de IA está desligado pela instituição (Configurações › Privacidade).'));
+    if (prov !== 'openai' && prov !== 'gemini') return IA.transcreverLocal(blob, avisar);
+    if (!IA.chave(prov)) return Promise.reject(new Error('Cadastre a chave ' + (prov === 'openai' ? 'da OpenAI' : 'do Google Gemini') + ' para transcrever áudio.'));
+    var limite = prov === 'openai' ? 24 * 1048576 : 18 * 1048576;
+    if (blob.size <= limite && !(opcoes && opcoes.forcarPartes)) { // arquivo cabe inteiro: manda como está (menor e com melhor qualidade)
+      avisar('Transcrevendo o áudio…');
+      return transcreverParte(prov, blob, g, '');
     }
-    if (prov === 'gemini') {
-      if (!IA.chave('gemini')) return Promise.reject(new Error('Cadastre a chave do Google Gemini para transcrever áudio.'));
-      if (blob.size > 19 * 1048576) return Promise.reject(new Error('Áudio acima de 19 MB: use a transcrição ao vivo do navegador ou a OpenAI.'));
-      return V.lerArquivo(blob).then(function (url) {
-        var dados = url.split(',')[1], provAnt = cfg().provedor; cfg().provedor = 'gemini';
-        return IA.conversar({ sistema: 'Você transcreve reuniões com fidelidade.', mensagens: [{ papel: 'user', partes: [{ tipo: 'audio', mime: (blob.type || 'audio/webm').split(';')[0], dados: dados }, { tipo: 'texto', texto: 'Transcreva integralmente este áudio de reunião em português. Separe por falante quando possível (Falante 1, Falante 2...). Não resuma.' }] }] })
-          .finally(function () { cfg().provedor = provAnt; });
-      });
-    }
-    return IA.transcreverLocal(blob, aoProgresso);
+    /* reunião longa: decodifica, corta nos silêncios e manda em partes, levando o fim de cada parte como contexto da próxima */
+    avisar('Preparando o áudio longo…');
+    return V.VOZ.lerAudio(blob).then(function (dados) {
+      var partes = cortar(dados), textos = [];
+      var seguir = function (i) {
+        if (i >= partes.length) return textos.join('\n\n').trim();
+        avisar('Transcrevendo a parte ' + (i + 1) + ' de ' + partes.length + '…');
+        return transcreverParte(prov, wav(partes[i]), g, textos.join(' ')).then(function (t) { if (t) textos.push(t); return seguir(i + 1); });
+      };
+      return seguir(0);
+    });
+  };
+
+  /* ----- ajuste do português da transcrição (pontuação, acentos, parágrafos) -----
+     Regra de ouro: não muda o que foi dito. Cada trecho ajustado é comparado com o original; se mudou demais
+     (palavras somem ou aparecem), o trecho original é mantido. */
+  function palavras(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z0-9]+/g) || []; }
+  function parecido(a, b) {
+    var pa = palavras(a), pb = palavras(b); if (!pa.length) return true;
+    var r = pb.length / pa.length; if (r < 0.85 || r > 1.15) return false;
+    var conta = {}; pb.forEach(function (w) { conta[w] = (conta[w] || 0) + 1; });
+    var comum = 0; pa.forEach(function (w) { if (conta[w]) { conta[w]--; comum++; } });
+    return comum / pa.length >= 0.8;
+  }
+  function blocos(texto, max) {
+    var paras = String(texto).split(/\n{2,}/), out = [], cur = '';
+    paras.forEach(function (p) {
+      while (p.length > max) { var corte = p.lastIndexOf('. ', max); if (corte < max * 0.5) corte = p.lastIndexOf(' ', max); if (corte <= 0) corte = max; if (cur) { out.push(cur); cur = ''; } out.push(p.slice(0, corte + 1).trim()); p = p.slice(corte + 1).trim(); }
+      if ((cur + '\n\n' + p).length > max && cur) { out.push(cur); cur = p; } else cur = cur ? cur + '\n\n' + p : p;
+    });
+    if (cur) out.push(cur); return out.filter(function (b) { return b.trim(); });
+  }
+  IA.revisarTranscricao = function (texto, g, aoProgresso) {
+    var avisar = aoProgresso || function () {}, bs = blocos(texto, 5000), saida = [], recusados = 0;
+    var sis = 'Você revisa transcrições automáticas de reuniões em português do Brasil. Seu trabalho é SÓ de revisor de texto: ' +
+      'corrigir pontuação, acentos, maiúsculas e concordância evidente; separar em parágrafos nas pausas e trocas de assunto; ' +
+      'corrigir palavras claramente mal reconhecidas pelo som (ex.: "apiamento" → "mapeamento", "prontoário" → "prontuário") e grafias de nomes da lista. ' +
+      'É PROIBIDO: resumir, omitir falas, acrescentar informação, trocar o sentido, mudar números ou datas, ou remover marcações como "Falante 1:" e [inaudível]. ' +
+      'Vícios de fala ("né", "tipo", "então") podem ficar. Responda somente com o texto revisado, sem comentários.';
+    var seguir = function (i) {
+      if (i >= bs.length) return { texto: saida.join('\n\n'), recusados: recusados, blocos: bs.length };
+      avisar('Ajustando o português… ' + Math.round(i * 100 / bs.length) + '%');
+      var pedido = (g && g.termos && g.termos.length ? 'Grafia correta de nomes e termos: ' + g.termos.slice(0, 200).join(', ') + '.\n\n' : '') + 'TRANSCRIÇÃO:\n' + bs[i];
+      return IA.texto(sis, pedido).then(function (rev) {
+        rev = String(rev || '').replace(/^```\w*\n?|```$/g, '').trim();
+        if (rev && parecido(bs[i], rev)) saida.push(rev); else { saida.push(bs[i]); recusados++; }
+      }, function () { saida.push(bs[i]); recusados++; }).then(function () { return seguir(i + 1); });
+    };
+    return Promise.resolve(seguir(0));
   };
 
   /* ----- contexto da organização para a IA (somente o que o usuário pode ver) ----- */

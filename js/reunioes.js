@@ -37,7 +37,7 @@
       aoAbrir: function (el, fechar) {
         var f = function (n) { return el.querySelector('[name="' + n + '"]'); };
         el.querySelector('[data-c]').onclick = fechar;
-        var del = el.querySelector('[data-del]'); if (del) del.onclick = function () { V.confirmar('Excluir esta reunião e sua gravação?', 'Excluir').then(function (ok) { if (!ok) return; if (r.audioId) V.arq.apagar(r.audioId); V.S.reunioes = V.S.reunioes.filter(function (x) { return x.id !== r.id; }); V.salvar(); fechar(); location.hash = '#/reunioes'; }); };
+        var del = el.querySelector('[data-del]'); if (del) del.onclick = function () { V.confirmar('Excluir esta reunião e sua gravação?', 'Excluir').then(function (ok) { if (!ok) return; if (r.audioId) V.arq.apagar(r.audioId); (r.audiosAnteriores || []).forEach(function (a) { V.arq.apagar(a); }); if (r.gravParcial) apagarPartes(r.id, r.gravParcial.partes); V.S.reunioes = V.S.reunioes.filter(function (x) { return x.id !== r.id; }); V.salvar(); fechar(); location.hash = '#/reunioes'; }); };
         el.querySelector('[data-ok]').onclick = function () {
           if (!f('titulo').value.trim()) { V.toast('Informe o título.'); return; }
           var o = r || { id: V.uid(), criadorId: V.eu.id, criadoEm: new Date().toISOString(), transcricao: '', ata: '', acoes: [] };
@@ -51,6 +51,32 @@
 
   /* ----- sala da reunião ----- */
   var gravacao = null; // estado global da gravação (continua se trocar de tela)
+  function decorrido(g) { return Math.max(0, (Date.now() - g.ini - g.pausaTotal - (g.pausadoEm ? Date.now() - g.pausadoEm : 0)) / 1000); }
+  function infoProv(provT, SR) {
+    if (provT === 'navegador') return SR ? '<span style="color:var(--warn)">' + ic('alerta', 'ic-sm') + ' Transcrição ao vivo pelo navegador: o áudio é enviado ao Google (Chrome) ou à Microsoft (Edge).</span> Para manter tudo no hospital, escolha "No próprio computador" em Configurações › IA.' : 'Este navegador não transcreve ao vivo: use Edge/Chrome ou escolha outra opção em Configurações › IA.';
+    if (provT === 'local') return 'Ao parar, a gravação é transcrita no próprio computador (nada sai do hospital) e o português é ajustado.';
+    return 'Ao parar, o áudio é transcrito por ' + (provT === 'openai' ? 'OpenAI (' + esc(V.S.config.transcricao.modeloOpenai || 'gpt-4o-transcribe') + ')' : 'Google Gemini') + ' e o português é ajustado.';
+  }
+  /* mantém a tela ligada enquanto grava (notebook em repouso para a gravação) */
+  function manterAcordado(g) { if (navigator.wakeLock && navigator.wakeLock.request) navigator.wakeLock.request('screen').then(function (w) { g.wl = w; }).catch(function () { /* sem suporte */ }); }
+  function soltarTela(g) { if (g.wl) { g.wl.release().catch(function () { /* ok */ }); g.wl = null; } }
+  document.addEventListener('visibilitychange', function () { if (gravacao && document.visibilityState === 'visible' && (!gravacao.wl || gravacao.wl.released)) manterAcordado(gravacao); if (gravacao && document.visibilityState === 'hidden') salvarParcial(gravacao); });
+  window.addEventListener('beforeunload', function (e) { if (gravacao) { salvarParcial(gravacao); e.preventDefault(); e.returnValue = ''; } });
+  /* salva a gravação em partes a cada 20 s: se algo travar, o que foi gravado não se perde */
+  function salvarParcial(g) {
+    if (!g) return Promise.resolve();
+    g.fila = g.fila.then(function () {
+      var ate = g.pedacos.length, novos = g.pedacos.slice(g.salvos); if (!novos.length) return;
+      var n = g.parte;
+      return V.arq.salvar('recparte-' + g.reuniaoId + '-' + n, new Blob(novos, { type: g.mime })).then(function () {
+        g.salvos = ate; g.parte = n + 1;
+        var rr = V.S.reunioes.find(function (x) { return x.id === g.reuniaoId; });
+        if (rr && gravacao === g) { rr.gravParcial = { partes: g.parte, mime: g.mime, ini: new Date(g.ini).toISOString(), segundos: Math.round(decorrido(g)) }; V.salvar(); }
+      });
+    }).catch(function () { /* tenta de novo no próximo ciclo */ });
+    return g.fila;
+  }
+  function apagarPartes(rid, n) { for (var i = 0; i < (n || 0) + 2; i++) V.arq.apagar('recparte-' + rid + '-' + i).catch(function () { /* ok */ }); }
   T.reuniao = function (main, params, id) {
     var r = V.S.reunioes.find(function (x) { return x.id === id; });
     if (!r || visiveis().indexOf(r) < 0) { main.insertAdjacentHTML('beforeend', '<div class="card empty">Reunião não encontrada ou sem acesso.</div>'); return; }
@@ -59,9 +85,11 @@
       '<div class="row" style="margin-bottom:14px"><a class="btn sm" href="#/reunioes">' + ic('voltar', 'ic-sm') + 'Reuniões</a><span class="muted">' + ic('cal', 'ic-sm') + ' ' + V.dataHora(r.data) + (r.local ? ' · ' + esc(r.local) : '') + '</span><span class="spacer"></span><button class="btn" data-ed>' + ic('editar') + 'Dados da reunião</button></div>' +
       '<div class="dash"><div class="s5" style="display:grid;gap:14px;align-content:start">' +
       '<div class="card"><h2>' + ic('reuniao') + 'Gravação</h2><div class="rec"><button class="rec-btn" data-rec aria-label="Gravar">' + ic('reuniao') + '</button><div class="rec-time num" data-tempo>00:00</div><div class="wave" data-wave>' + new Array(28).join('<i></i>') + '<i></i></div>' +
-      '<small class="muted" data-info>' + (provT === 'navegador' ? (SR ? 'Transcrição ao vivo pelo navegador (pt-BR). Fale perto do microfone.' : 'Este navegador não transcreve ao vivo: use Edge/Chrome ou configure OpenAI/Gemini.') : 'O áudio será transcrito por ' + (provT === 'openai' ? 'OpenAI Whisper' : 'Google Gemini') + ' ao parar.') + '</small>' +
-      '<div class="row" style="justify-content:center"><label class="btn sm">' + ic('subir', 'ic-sm') + 'Enviar arquivo de áudio<input type="file" accept="audio/*,video/*" hidden data-upaudio></label>' + (r.audioId ? '<button class="btn sm" data-ouvir>' + ic('play', 'ic-sm') + 'Ouvir gravação</button><button class="btn sm" data-retrans>' + ic('atualizar', 'ic-sm') + 'Transcrever gravação</button>' : '') + '</div><audio data-player controls hidden style="width:100%"></audio></div></div>' +
-      '<div class="card"><div class="card-head"><h2>' + ic('arquivo') + 'Transcrição</h2><small class="muted" data-palavras></small></div><div data-falantes></div><textarea class="input" data-trans rows="12" placeholder="A transcrição aparece aqui. Você também pode colar ou digitar anotações.">' + esc(r.transcricao || '') + '</textarea>' +
+      '<small class="muted" data-info>' + infoProv(provT, SR) + '</small>' +
+      '<div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap"><button class="btn sm" data-pausa hidden></button><label class="row" data-chamada-w style="gap:6px;font-size:13px;cursor:pointer" title="Para reuniões por Teams/Meet/Zoom: grava também a voz de quem está do outro lado"><input type="checkbox" data-chamada>' + ic('equipe', 'ic-sm') + 'Incluir o som da chamada</label></div>' +
+      '<div data-recup></div>' +
+      '<div class="row" style="justify-content:center;flex-wrap:wrap"><label class="btn sm">' + ic('subir', 'ic-sm') + 'Enviar arquivo de áudio<input type="file" accept="audio/*,video/*" hidden data-upaudio></label>' + (r.audioId ? '<button class="btn sm" data-ouvir>' + ic('play', 'ic-sm') + 'Ouvir gravação</button><button class="btn sm" data-retrans>' + ic('atualizar', 'ic-sm') + 'Transcrever gravação</button>' + (V.VOZ && V.VOZ.permitido() ? '<button class="btn sm" data-falar title="Separa as vozes no próprio computador e reconhece quem tem a voz cadastrada">' + ic('equipe', 'ic-sm') + 'Separar quem falou</button>' : '') : '') + '</div><audio data-player controls hidden style="width:100%"></audio></div></div>' +
+      '<div class="card"><div class="card-head"><h2>' + ic('arquivo') + 'Transcrição</h2><small class="muted" data-palavras></small><button class="btn sm" data-revisar title="Corrige pontuação, acentos e parágrafos sem mudar o que foi dito">' + ic('ia', 'ic-sm') + 'Ajustar português</button></div><div data-falantes></div><textarea class="input" data-trans rows="12" placeholder="A transcrição aparece aqui. Você também pode colar ou digitar anotações.">' + esc(r.transcricao || '') + '</textarea><div data-orig></div>' +
       (r.pauta ? '<details style="margin-top:10px"><summary class="muted" style="cursor:pointer">Pauta</summary><p style="white-space:pre-wrap">' + esc(r.pauta) + '</p></details>' : '') + '</div></div>' +
       '<div class="s7" style="display:grid;gap:14px;align-content:start"><div class="card"><div class="card-head"><h2>' + ic('pdf') + 'ATA da reunião</h2><button class="btn ai-btn" data-gerar>' + ic('ia') + (r.ata ? 'Refazer ATA' : 'Gerar ATA com IA') + '</button></div><div data-ata></div></div>' +
       '<div class="card"><div class="card-head"><h2>' + ic('tarefas') + 'Ações deliberadas</h2><button class="btn sm" data-addacao title="Acrescenta uma linha a esta lista">' + ic('mais', 'ic-sm') + 'Adicionar linha</button><button class="btn sm primary" data-criar title="Leva as ações desta lista para a tela Ações, com responsável e prazo">' + ic('check', 'ic-sm') + '<span data-criar-txt>Registrar no VISION</span></button></div><p class="muted" data-ajuda-acoes style="margin:0 0 10px;font-size:13px"></p><div class="row end" data-saida-acoes hidden style="margin-bottom:8px">' + X.botoesSaida() + '</div><div data-acoes></div></div></div></div>');
@@ -170,82 +198,154 @@
     };
 
     /* gravação */
-    var btn = q('[data-rec]'), tempo = q('[data-tempo]'), barras = V.$$('[data-wave] i', main), info = q('[data-info]');
-    function transcreverBlob(blob) {
-      var prog = function (m) { info.innerHTML = '<span class="typing"><i></i><i></i><i></i></span> ' + esc(m); };
-      var fim = function (texto) {
-        trans.value = (trans.value ? trans.value + '\n\n' : '') + texto; r.transcricao = trans.value; V.salvar(); contar();
-        if (IA.pronta()) { info.textContent = 'Transcrição concluída. A IA está estruturando a ATA…'; var g = q('[data-gerar]'); if (g) g.click(); }
-        else info.textContent = 'Transcrição concluída. Configure a IA para gerar a ATA automaticamente.';
-      };
+    var btn = q('[data-rec]'), btnP = q('[data-pausa]'), tempo = q('[data-tempo]'), barras = V.$$('[data-wave] i', main), info = q('[data-info]');
+    var CFG_T = V.S.config.transcricao || {};
+    function glossario() { return IA.glossario({ participantes: (r.participantes || []).map(V.nome).concat(String(r.externos || '').split(',')), pauta: r.pauta, titulo: r.titulo }); }
+    function prog(m) { info.innerHTML = '<span class="typing"><i></i><i></i><i></i></span> ' + esc(m); }
+    function erroInfo(e) { info.innerHTML = '<span style="color:var(--bad)">' + esc((e && e.message) || e) + '</span>'; }
+    function orig() {
+      var box = q('[data-orig]'); if (!box) return;
+      box.innerHTML = r.transcricaoBruta ? '<details style="margin-top:8px"><summary class="muted" style="cursor:pointer;font-size:13px">' + ic('arquivo', 'ic-sm') + ' Ver como foi gravado (antes do ajuste do português)</summary><p style="white-space:pre-wrap;font-size:13px;max-height:260px;overflow:auto">' + esc(r.transcricaoBruta) + '</p></details>' : '';
+    }
+    orig();
+    /* texto novo: ajusta o português (pontuação, acentos, parágrafos nas pausas) sem mudar o que foi dito; depois gera a ATA */
+    function receber(texto) {
+      texto = String(texto || '').trim(); if (!texto) return Promise.resolve();
+      var revisar = IA.pronta() && CFG_T.revisar !== false;
+      if (revisar) prog('Ajustando o português (pontuação, acentos e parágrafos)…');
+      var pr = revisar ? IA.revisarTranscricao(texto, glossario(), prog).catch(function () { return { texto: texto, recusados: 0 }; }) : Promise.resolve({ texto: texto, recusados: 0 });
+      return pr.then(function (rv) {
+        if (rv.texto !== texto) r.transcricaoBruta = (r.transcricaoBruta ? r.transcricaoBruta + '\n\n' : '') + texto;
+        trans.value = (trans.value.trim() ? trans.value.trim() + '\n\n' : '') + rv.texto; r.transcricao = trans.value; V.salvar(); contar(); orig();
+        var nota = rv.recusados ? ' (' + rv.recusados + ' trecho(s) ficaram como gravados: o ajuste mudava demais o texto)' : '';
+        if (IA.pronta()) { info.textContent = 'Transcrição pronta' + nota + '. A IA está estruturando a ATA…'; var g = q('[data-gerar]'); if (g) g.click(); }
+        else info.textContent = 'Transcrição concluída. Configure a IA para ajustar o português e gerar a ATA automaticamente.';
+      });
+    }
+    function transcreverBlob(blob, falantes) {
+      var pT = IA.provTranscricao();
       /* quem falou: separa as vozes e reconhece quem tem a voz cadastrada (tudo no próprio computador) */
-      if (V.VOZ && V.VOZ.permitido() && IA.provTranscricao() === 'navegador') {
+      if (V.VOZ && V.VOZ.permitido() && (falantes || pT === 'local' || pT === 'navegador')) {
         prog('Separando as vozes…');
         return V.VOZ.diarizar(blob, prog).then(function (res) {
           if (!res.linhas.length) throw new Error('Não foi possível reconhecer fala nesta gravação (áudio vazio ou muito baixo).');
           return V.VOZ.identificar(res.centroides).catch(function () { return {}; }).then(function (ident) {
             var n = Object.keys(ident).length, tot = Object.keys(res.centroides).length;
             info.textContent = tot + ' voz(es) separada(s)' + (n ? ', ' + n + ' reconhecida(s) pelo cadastro' : '') + '. Confirme os nomes acima da transcrição.';
-            V.VOZ_UI.painelFalantes(q('[data-falantes]'), r, res, ident, fim);
+            V.VOZ_UI.painelFalantes(q('[data-falantes]'), r, res, ident, receber);
             q('[data-falantes]').scrollIntoView({ behavior: 'smooth', block: 'center' });
           });
-        }).catch(function (e) { info.innerHTML = '<span style="color:var(--bad)">' + esc(e.message) + '</span>'; });
+        }).catch(erroInfo);
       }
       prog('Transcrevendo o áudio…');
-      return IA.transcrever(blob, prog).then(function (texto) {
-        trans.value = (trans.value ? trans.value + '\n\n' : '') + texto; r.transcricao = trans.value; V.salvar(); contar();
-        if (IA.pronta()) { info.textContent = 'Transcrição concluída. A IA está estruturando a ATA…'; var g = q('[data-gerar]'); if (g) g.click(); }
-        else info.textContent = 'Transcrição concluída. Configure a IA para gerar a ATA automaticamente.';
-      })
-        .catch(function (e) { info.innerHTML = '<span style="color:var(--bad)">' + esc(e.message) + '</span>'; });
+      return IA.transcrever(blob, prog, { glossario: glossario() }).then(receber).catch(erroInfo);
     }
     function ui() {
-      var on = gravacao && gravacao.reuniaoId === r.id;
+      var on = gravacao && gravacao.reuniaoId === r.id, pausado = on && gravacao.pausadoEm;
       btn.classList.toggle('on', !!on); btn.innerHTML = on ? ic('stop') : ic('reuniao'); btn.setAttribute('aria-label', on ? 'Parar gravação' : 'Gravar');
+      btnP.hidden = !on; btnP.innerHTML = pausado ? ic('play', 'ic-sm') + 'Continuar' : ic('stop', 'ic-sm') + 'Pausar';
+      q('[data-chamada-w]').hidden = !!on;
+      if (pausado) info.textContent = 'Gravação pausada. Clique em Continuar para retomar.';
     }
     if (gravacao && gravacao.reuniaoId === r.id) { gravacao.alvo = { tempo: tempo, barras: barras, trans: trans, contar: contar }; }
-    ui();
+    ui(); avisoRecuperar();
+    function novoAudioId() { if (r.audioId) r.audiosAnteriores = (r.audiosAnteriores || []).concat(r.audioId); return V.uid(); } // gravar de novo não apaga a gravação anterior
     btn.onclick = function () {
       if (gravacao && gravacao.reuniaoId !== r.id) { V.toast('Há outra reunião sendo gravada.'); return; }
       if (gravacao) { parar(); return; }
       if (!navigator.mediaDevices || !window.MediaRecorder) { V.toast('Este navegador não grava áudio.'); return; }
-      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }).then(function (stream) {
-        var mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find(function (m) { return MediaRecorder.isTypeSupported(m); }) || '';
-        var rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : undefined), pedacos = [];
-        rec.ondataavailable = function (e) { if (e.data.size) pedacos.push(e.data); };
-        var ctx = new (window.AudioContext || window.webkitAudioContext)(), an = ctx.createAnalyser(); an.fftSize = 64; ctx.createMediaStreamSource(stream).connect(an);
-        var buf = new Uint8Array(an.frequencyBinCount), ini = Date.now();
-        gravacao = { reuniaoId: r.id, rec: rec, stream: stream, ctx: ctx, pedacos: pedacos, ini: ini, alvo: { tempo: tempo, barras: barras, trans: trans, contar: contar }, base: trans.value };
-        var loop = function () { if (!gravacao) return; var a = gravacao.alvo; if (document.body.contains(a.tempo)) { a.tempo.textContent = fmtTempo((Date.now() - ini) / 1000); an.getByteFrequencyData(buf); a.barras.forEach(function (b, i) { b.style.height = (6 + (buf[i % buf.length] || 0) / 255 * 34) + 'px'; }); } gravacao.raf = requestAnimationFrame(loop); };
-        loop();
-        if (IA.provTranscricao() === 'navegador' && SR) {
-          var sr = new SR(); sr.lang = 'pt-BR'; sr.continuous = true; sr.interimResults = true; var finalTxt = '';
-          sr.onresult = function (e) {
-            var interim = ''; for (var i = e.resultIndex; i < e.results.length; i++) { var t = e.results[i][0].transcript; if (e.results[i].isFinal) finalTxt += t.trim() + '. '; else interim += t; }
-            var a = gravacao.alvo, sep = gravacao.base ? gravacao.base + '\n\n' : ''; a.trans.value = sep + finalTxt + (interim ? '… ' + interim : '');
-            r.transcricao = sep + finalTxt; a.contar(); a.trans.scrollTop = a.trans.scrollHeight;
-          };
-          sr.onerror = function (e) { if (e.error === 'not-allowed') V.toast('Microfone negado para transcrição.'); };
-          sr.onend = function () { if (gravacao && gravacao.sr === sr) try { sr.start(); } catch (x) { /* já ativo */ } };
-          try { sr.start(); gravacao.sr = sr; } catch (x) { /* sem suporte */ }
-        }
-        rec.start(1000); ui(); V.toast('Gravando…');
+      /* som da chamada: pede a aba/tela primeiro (o navegador exige o clique) e depois o microfone */
+      var querChamada = q('[data-chamada]').checked && navigator.mediaDevices.getDisplayMedia;
+      var pTela = querChamada ? navigator.mediaDevices.getDisplayMedia({ video: true, audio: true }).catch(function () { V.toast('Som da chamada não incluído: o compartilhamento foi cancelado.'); return null; }) : Promise.resolve(null);
+      pTela.then(function (tela) {
+        if (tela && !tela.getAudioTracks().length) { V.toast('A janela escolhida não enviou som. Escolha a aba da chamada e marque "Compartilhar áudio".'); tela.getTracks().forEach(function (t) { t.stop(); }); tela = null; }
+        return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+          .then(function (mic) { iniciar(mic, tela); }, function (e) { if (tela) tela.getTracks().forEach(function (t) { t.stop(); }); throw e; });
       }).catch(function (e) { V.toast('Microfone indisponível: ' + e.message); });
     };
+    function iniciar(mic, tela) {
+      var ctx = new (window.AudioContext || window.webkitAudioContext)(), an = ctx.createAnalyser(); an.fftSize = 64;
+      var fonte = ctx.createMediaStreamSource(mic), stream = mic; fonte.connect(an);
+      if (tela) { var dest = ctx.createMediaStreamDestination(), ft = ctx.createMediaStreamSource(new MediaStream(tela.getAudioTracks())); fonte.connect(dest); ft.connect(dest); ft.connect(an); stream = dest.stream; }
+      var mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find(function (m) { return MediaRecorder.isTypeSupported(m); }) || '';
+      var rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : undefined), pedacos = [];
+      rec.ondataavailable = function (e) { if (e.data.size) pedacos.push(e.data); };
+      var buf = new Uint8Array(an.frequencyBinCount), ini = Date.now();
+      var g = gravacao = { reuniaoId: r.id, rec: rec, streams: [mic, tela].filter(Boolean), ctx: ctx, pedacos: pedacos, ini: ini, pausaTotal: 0, pausadoEm: 0, salvos: 0, parte: 0, fila: Promise.resolve(), mime: rec.mimeType || mime || 'audio/webm', alvo: { tempo: tempo, barras: barras, trans: trans, contar: contar }, base: trans.value };
+      if (tela) tela.getVideoTracks().forEach(function (t) { t.onended = function () { if (gravacao === g) V.toast('O compartilhamento da chamada terminou; o microfone continua gravando.'); }; });
+      var loop = function () { if (gravacao !== g) return; var a = g.alvo; if (document.body.contains(a.tempo)) { a.tempo.textContent = fmtTempo(decorrido(g)); an.getByteFrequencyData(buf); a.barras.forEach(function (b, i) { b.style.height = (g.pausadoEm ? 6 : 6 + (buf[i % buf.length] || 0) / 255 * 34) + 'px'; }); } g.raf = requestAnimationFrame(loop); };
+      loop();
+      var SRc = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (IA.provTranscricao() === 'navegador' && SRc) {
+        var sr = new SRc(); sr.lang = 'pt-BR'; sr.continuous = true; sr.interimResults = true; var finalTxt = '', ultimoFinal = 0;
+        sr.onresult = function (e) {
+          var interim = '';
+          for (var i = e.resultIndex; i < e.results.length; i++) {
+            var t = e.results[i][0].transcript.trim(); if (!t) continue;
+            if (e.results[i].isFinal) { finalTxt += (finalTxt ? (Date.now() - ultimoFinal > 2000 ? '\n\n' : ' ') : '') + t; ultimoFinal = Date.now(); } else interim += t + ' ';
+          }
+          var a = g.alvo, sep = g.base ? g.base + '\n\n' : ''; a.trans.value = sep + finalTxt + (interim ? ' … ' + interim : '');
+          r.transcricao = sep + finalTxt; a.contar(); a.trans.scrollTop = a.trans.scrollHeight;
+        };
+        sr.onerror = function (e) { if (e.error === 'not-allowed') V.toast('Microfone negado para transcrição.'); };
+        sr.onend = function () { if (gravacao === g && g.sr === sr && !g.pausadoEm) try { sr.start(); } catch (x) { /* já ativo */ } };
+        try { sr.start(); g.sr = sr; } catch (x) { /* sem suporte */ }
+      }
+      rec.start(1000); manterAcordado(g); g.salvador = setInterval(function () { salvarParcial(g); }, 20000);
+      ui(); V.toast(tela ? 'Gravando o microfone e o som da chamada…' : 'Gravando…');
+    }
+    btnP.onclick = function () {
+      var g = gravacao; if (!g || g.reuniaoId !== r.id) return;
+      if (!g.pausadoEm) { try { g.rec.pause(); } catch (x) { /* ok */ } g.pausadoEm = Date.now(); if (g.sr) try { g.sr.stop(); } catch (x) { /* ok */ } salvarParcial(g); V.toast('Gravação pausada.'); }
+      else { g.pausaTotal += Date.now() - g.pausadoEm; g.pausadoEm = 0; try { g.rec.resume(); } catch (x) { /* ok */ } if (g.sr) try { g.sr.start(); } catch (x) { /* ok */ } info.textContent = 'Gravando…'; V.toast('Gravação retomada.'); }
+      ui();
+    };
     function parar() {
-      var g = gravacao; gravacao = null; cancelAnimationFrame(g.raf);
+      var g = gravacao, seg = Math.round(decorrido(g)); gravacao = null; cancelAnimationFrame(g.raf); clearInterval(g.salvador); soltarTela(g);
       if (g.sr) { try { g.sr.stop(); } catch (x) { /* ok */ } }
       g.rec.onstop = function () {
-        g.stream.getTracks().forEach(function (t) { t.stop(); }); g.ctx.close();
-        var blob = new Blob(g.pedacos, { type: g.rec.mimeType || 'audio/webm' }), aid = r.audioId || V.uid();
-        r.audioId = aid; r.duracao = Math.round((Date.now() - g.ini) / 1000); r.transcricao = g.alvo.trans.value.replace(/…[^…]*$/, '').trim(); g.alvo.trans.value = r.transcricao;
-        V.arq.salvar(aid, blob).then(function () { V.salvar(); V.registrar('Reunião gravada', r.titulo); V.toast('Gravação salva (' + fmtTempo(r.duracao) + ').'); if (IA.provTranscricao() !== 'navegador' || !r.transcricao) transcreverBlob(blob); /* sem texto ao vivo: transcreve a gravação */ });
+        g.streams.forEach(function (s) { s.getTracks().forEach(function (t) { t.stop(); }); }); g.ctx.close();
+        var blob = new Blob(g.pedacos, { type: g.mime }), aid = novoAudioId();
+        var vivo = g.alvo.trans.value.replace(/ …[^…]*$/, '').trim(), novoVivo = vivo.slice(g.base.trim().length).trim();
+        g.alvo.trans.value = g.base; r.transcricao = g.base; g.alvo.contar();
+        V.arq.salvar(aid, blob).then(function () {
+          r.audioId = aid; r.duracao = seg; apagarPartes(r.id, g.parte); delete r.gravParcial;
+          V.salvar(); V.registrar('Reunião gravada', r.titulo); V.toast('Gravação salva (' + fmtTempo(seg) + ').');
+          if (novoVivo) receber(novoVivo); else transcreverBlob(blob); /* sem texto ao vivo: transcreve a gravação */
+        }).catch(function (e) { V.toast('Não foi possível salvar a gravação inteira (' + e.message + '). Os trechos já salvos podem ser recuperados ao reabrir a reunião.'); });
       };
       g.rec.stop(); ui();
     }
+    /* recuperação: se a gravação parou sem o clique em "parar" (aba fechada, travamento, bateria), os trechos salvos a cada 20 s voltam */
+    function avisoRecuperar() {
+      var box = q('[data-recup]'), gp = r.gravParcial; if (!box) return;
+      if (!gp || (gravacao && gravacao.reuniaoId === r.id)) { box.innerHTML = ''; return; }
+      box.innerHTML = '<div class="notice warn" style="margin:10px 0 0;text-align:left">' + ic('alerta') + '<div><b>Gravação interrompida.</b> Foram salvos ' + fmtTempo(gp.segundos || 0) + ' de áudio antes de ela parar (aba fechada, travamento ou falta de bateria).<div class="row" style="gap:8px;margin-top:8px"><button class="btn sm primary" data-recuperar>' + ic('check', 'ic-sm') + 'Recuperar e transcrever</button><button class="btn sm" data-descartar>Descartar</button></div></div></div>';
+      box.querySelector('[data-recuperar]').onclick = function () {
+        prog('Recuperando a gravação…'); var partes = [];
+        var ler = function (i) { return i >= gp.partes ? Promise.resolve() : V.arq.ler('recparte-' + r.id + '-' + i).then(function (b) { if (b) partes.push(b); return ler(i + 1); }); };
+        ler(0).then(function () {
+          if (!partes.length) throw new Error('Os trechos da gravação não foram encontrados.');
+          var blob = new Blob(partes, { type: gp.mime || 'audio/webm' }), aid = novoAudioId();
+          return V.arq.salvar(aid, blob).then(function () { r.audioId = aid; r.duracao = gp.segundos; apagarPartes(r.id, gp.partes); delete r.gravParcial; V.salvar(); V.registrar('Gravação recuperada', r.titulo); box.innerHTML = ''; transcreverBlob(blob); });
+        }).catch(erroInfo);
+      };
+      box.querySelector('[data-descartar]').onclick = function () { V.confirmar('Descartar a gravação interrompida? Não dá para desfazer.', 'Descartar').then(function (ok) { if (!ok) return; apagarPartes(r.id, gp.partes); delete r.gravParcial; V.salvar(); avisoRecuperar(); }); };
+    }
     q('[data-upaudio]').onchange = function () {
       var f = this.files[0]; if (!f) return;
-      var aid = r.audioId || V.uid(); r.audioId = aid; V.arq.salvar(aid, f).then(function () { V.salvar(); transcreverBlob(f); });
+      var aid = novoAudioId(); V.arq.salvar(aid, f).then(function () { r.audioId = aid; V.salvar(); transcreverBlob(f); });
+    };
+    var falar = q('[data-falar]'); if (falar) falar.onclick = function () { V.arq.ler(r.audioId).then(function (b) { if (b) transcreverBlob(b, true); else V.toast('Gravação não encontrada.'); }); };
+    q('[data-revisar]').onclick = function () {
+      var txt = trans.value.trim(); if (txt.length < 40) { V.toast('A transcrição está muito curta.'); return; }
+      if (!IA.exigir()) return;
+      prog('Ajustando o português…');
+      IA.revisarTranscricao(txt, glossario(), prog).then(function (rv) {
+        if (rv.texto.trim() === txt) { info.textContent = 'Nada a ajustar' + (rv.recusados ? ' (o ajuste mudava demais o texto e foi descartado)' : '') + '.'; return; }
+        r.transcricaoBruta = r.transcricaoBruta || txt; trans.value = rv.texto; r.transcricao = rv.texto; V.salvar(); contar(); orig();
+        info.textContent = 'Português ajustado' + (rv.recusados ? '; ' + rv.recusados + ' trecho(s) mantidos como estavam' : '') + '. O texto anterior fica em "Ver como foi gravado".';
+      }).catch(erroInfo);
     };
     var ouvir = q('[data-ouvir]'); if (ouvir) ouvir.onclick = function () { V.arq.ler(r.audioId).then(function (b) { if (!b) { V.toast('Gravação não encontrada.'); return; } var p = q('[data-player]'); p.src = URL.createObjectURL(b); p.hidden = false; p.play(); }); };
     var retr = q('[data-retrans]'); if (retr) retr.onclick = function () {

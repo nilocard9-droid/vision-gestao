@@ -28,16 +28,6 @@
       if (es.periodo && es.periodo.fim) o.when = (es.periodo.inicio ? 'De ' + V.data(es.periodo.inicio) + ' a ' : 'Até ') + V.data(es.periodo.fim);
       return o;
     }
-    if (tipo === 'eixo') {
-      var es = V.ESTR.dados() || {}, obs = (es.objetivos || []).filter(function (x) { return x.eixoId === d.id; });
-      var ks = (es.kpis || []).filter(function (k) { return obs.some(function (x) { return x.id === k.objetivoId; }); });
-      if (txt(d.nome)) o.what = txt(d.nome) + (obs.length ? ': ' + obs.map(function (x) { return x.nome; }).join('; ') : '');
-      if (txt(d.descricao)) o.why = txt(d.descricao);
-      var sets = []; ks.forEach(function (k) { var s = V.ESTR.setor(k.setorId); if (s && sets.indexOf(s.nome) < 0) sets.push(s.nome); }); if (sets.length) o.where = sets.join(', ');
-      var pes = []; ks.forEach(function (k) { var n = k.responsavelId && V.nome(k.responsavelId); if (n && pes.indexOf(n) < 0) pes.push(n); }); if (pes.length) o.who = pes.join(', ');
-      if (es.periodo && es.periodo.fim) o.when = (es.periodo.inicio ? 'De ' + V.data(es.periodo.inicio) + ' a ' : 'Até ') + V.data(es.periodo.fim);
-      return o;
-    }
     if (tipo === 'projeto') {
       if (txt(d.nome)) o.what = txt(d.nome);
       var eq = [d.chefeId].concat(d.coordenadores || []).filter(Boolean).map(function (id) { var u = V.usuario(id) || {}; return V.nome(id) + (u.cargo ? ' (' + u.cargo + ')' : ''); });
@@ -173,18 +163,24 @@
     if (tipo === 'projeto') return V.lideraProjeto(d) && !V.finalizado(d);
     return !V.arquivada(d) && V.podeEditarTarefa(d);
   };
+  W.motivoSemEdicao = function (tipo, d) {
+    var papel = { gestor: 'Diretor', coordenador: 'Gerente', colaborador: 'Colaborador', admin: 'TI' }[V.eu && V.eu.papel] || 'seu perfil';
+    if (tipo === 'eixo') return 'Só a Direção (perfil Diretor) edita o 5W2H dos eixos do planejamento. Você está como ' + papel + '.';
+    if (tipo === 'projeto') return V.finalizado(d) ? 'Projeto finalizado: o 5W2H fica travado.' : 'Só o gestor ou um coordenador do projeto edita o 5W2H dele. Você está como ' + papel + '.';
+    return V.arquivada(d) ? 'Ação arquivada: o 5W2H fica travado.' : 'Só o responsável pela ação, a liderança do projeto ou a Direção editam este 5W2H.';
+  };
   W.janela = function (tipo, id) {
     var d = buscar(tipo, id); if (!d) return;
     var pode = W.pode(tipo, d), w = JSON.parse(JSON.stringify(d.w5h2 || {}));
     if (pode) W.completar(w, d, tipo);
     var sub = tipo === 'eixo' ? 'Eixo ' + V.ESTR.numEixo(d) + ' do planejamento estratégico' : tipo === 'projeto' ? 'Projeto' : 'Ação' + (V.projeto(d.projetoId) ? ' · ' + esc(V.projeto(d.projetoId).nome) : '');
     V.janela({ titulo: '5W2H — ' + (tipo === 'eixo' ? V.ESTR.nomeEixo(d) : tipo === 'projeto' ? d.nome : d.titulo), largo: true,
-      corpo: '<div data-w5box><p class="muted" style="margin:0 0 10px;font-size:13px">' + sub + (pode ? ' · o VISION já preencheu o que sabe; campos vazios ficam abertos para escrita.' : ' · somente leitura.') + '</p>' +
+      corpo: '<div data-w5box><p class="muted" style="margin:0 0 10px;font-size:13px">' + sub + (pode ? ' · o VISION já preencheu o que sabe; campos vazios ficam abertos para escrita.' : ' · somente leitura <button type="button" class="btn sm ghost" data-w5-editar title="Editar 5W2H" aria-label="Editar 5W2H" style="height:24px;padding:0 6px;vertical-align:middle">' + ic('editar', 'ic-sm') + '</button>') + '</p>' +
         W.campos(w, !pode) + (pode ? W.blocoIA(tipo) : '') + '</div>',
-      rodape: pode ? '<button class="btn" data-cancelar>Cancelar</button><button class="btn primary" data-w5-salvar>' + ic('check') + 'Salvar 5W2H</button>' : '<button class="btn" data-cancelar>Fechar</button>',
+      rodape: pode ? '<button class="btn" data-cancelar>Cancelar</button><button class="btn primary" data-w5-salvar>' + ic('check') + 'Salvar 5W2H</button>' : '<button class="btn" data-w5-editar>' + ic('editar') + 'Editar</button><button class="btn" data-cancelar>Fechar</button>',
       aoAbrir: function (el, fechar) {
         el.querySelector('[data-cancelar]').onclick = fechar;
-        if (!pode) return;
+        if (!pode) { V.$$('[data-w5-editar]', el).forEach(function (b) { b.onclick = function () { if (W.pode(tipo, buscar(tipo, id))) { fechar(); W.janela(tipo, id); } else V.toast(W.motivoSemEdicao(tipo, d)); }; }); return; }
         var box = el.querySelector('[data-w5box]');
         W.ligarIA(box, function () { return d; }, tipo);
         el.querySelector('[data-w5-salvar]').onclick = function () {

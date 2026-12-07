@@ -319,8 +319,10 @@
         '<label class="field"><span>Modelo (preenchido automaticamente)</span><input class="input" data-modelo list="ml-todos" placeholder="padrão da IA detectada"><datalist id="ml-todos">' + Object.keys(prov).map(function (k) { return prov[k].modelos.map(function (m) { return '<option value="' + m + '">'; }).join(''); }).join('') + '</datalist></label>' +
         '<div class="grid g2" data-so-claude><label class="field"><span>Profundidade de raciocínio</span><select class="input" data-esforco>' + V.opcoes([{ id: 'low', nome: 'Rápida (low)' }, { id: 'medium', nome: 'Equilibrada (medium)' }, { id: 'high', nome: 'Profunda (high)' }, { id: 'xhigh', nome: 'Máxima qualidade (xhigh)' }], IA.esforco()) + '</select></label>' +
         '<label class="field"><span>Conferir respostas com os dados</span><select class="input" data-conf><option value="1"' + (ia.conferir !== false ? ' selected' : '') + '>Sempre (recomendado)</option><option value="0"' + (ia.conferir === false ? ' selected' : '') + '>Não conferir</option></select></label><label class="field"><span>Modelo reserva automático</span><select class="input" data-fb><option value="1"' + (ia.fallback !== false ? ' selected' : '') + '>Ativado</option><option value="0"' + (ia.fallback === false ? ' selected' : '') + '>Desativado</option></select></label></div>' +
-        '<div class="grid g2"><label class="field"><span>Transcrição das reuniões</span><select class="input" data-tprov>' + V.opcoes([{ id: 'auto', nome: 'Automática pela mesma IA (recomendado)' }, { id: 'navegador', nome: 'Ao vivo pelo navegador (grátis)' }], V.S.config.transcricao.provedor === 'navegador' ? 'navegador' : 'auto') + '</select></label>' +
-        '<label class="field"><span>Modelo de transcrição (ChatGPT)</span><input class="input" data-tmod list="tmods" value="' + esc(V.S.config.transcricao.modeloOpenai || 'whisper-1') + '"><datalist id="tmods"><option value="whisper-1"><option value="gpt-4o-transcribe"><option value="gpt-4o-mini-transcribe"></datalist></label></div></div></details>' +
+        '<div class="grid g2"><label class="field"><span>Transcrição das reuniões</span><select class="input" data-tprov>' + V.opcoes([{ id: 'auto', nome: 'Automática pela mesma IA (recomendado)' }, { id: 'local', nome: 'No próprio computador (nada sai do hospital)' }, { id: 'navegador', nome: 'Ao vivo pelo navegador (o áudio vai ao Google/Microsoft)' }], ['local', 'navegador'].indexOf(V.S.config.transcricao.provedor) >= 0 ? V.S.config.transcricao.provedor : 'auto') + '</select></label>' +
+        '<label class="field"><span>Modelo de transcrição (ChatGPT)</span><input class="input" data-tmod list="tmods" value="' + esc(V.S.config.transcricao.modeloOpenai || 'gpt-4o-transcribe') + '"><datalist id="tmods"><option value="gpt-4o-transcribe"><option value="gpt-4o-mini-transcribe"><option value="whisper-1"></datalist></label></div>' +
+        '<div class="grid g2"><label class="field"><span>Transcritor no computador</span><select class="input" data-tlocal>' + V.opcoes([{ id: 'small', nome: 'Mais fiel (baixa ~250 MB na 1ª vez)' }, { id: 'base', nome: 'Mais rápido (~80 MB, erra mais)' }], V.S.config.transcricao.modeloLocal === 'base' ? 'base' : 'small') + '</select></label>' +
+        '<label class="field"><span>Ajustar o português da transcrição</span><select class="input" data-trev><option value="1"' + (V.S.config.transcricao.revisar !== false ? ' selected' : '') + '>Sim: pontuação, acentos e parágrafos (recomendado)</option><option value="0"' + (V.S.config.transcricao.revisar === false ? ' selected' : '') + '>Não: manter como gravado</option></select></label></div></div></details>' +
         '<div class="row end"><span class="muted" data-teste></span><button class="btn" data-testar>' + ic('raio') + 'Testar conexão</button><button class="btn primary" data-salvar>' + ic('check') + 'Salvar</button></div></div></div>' +
         '<div class="s5" style="display:grid;gap:14px;align-content:start"><div class="card"><h2>' + ic('ia') + 'IA em uso</h2><div data-resumo></div></div>' +
         '<div class="notice warn">' + ic('escudo') + '<div><b>Segurança da chave.</b> ' + (V.SRV && V.SRV.ativo ? 'Ela fica guardada só no servidor.' : 'Ela fica salva neste navegador.') + ' Tirar ou trocar a chave pede senha. Use uma chave com limite de gastos.</div></div></div></div>';
@@ -337,13 +339,13 @@
         var ko = det(inOrg, '[data-det-org]'); det(inEu, '[data-det-eu]');
         var k = provEfetivo(), mod = (inMod && inMod.value.trim()) || (k === ia.provedor && ia.modelos[k]) || prov[k].modelos[0];
         if (inMod && !inMod.value.trim()) inMod.placeholder = prov[k].modelos[0];
-        var tsel = c.querySelector('[data-tprov]'), tr = tsel && tsel.value === 'navegador' ? 'navegador' : (k === 'anthropic' ? 'navegador' : k);
+        var tsel = c.querySelector('[data-tprov]'), tr = tsel && tsel.value !== 'auto' ? tsel.value : (k === 'anthropic' ? 'local' : k);
         var so = c.querySelector('[data-so-claude]'); if (so) so.style.display = k === 'anthropic' ? '' : 'none';
         var tem = (inEu && inEu.value.trim()) || (inOrg ? inOrg.value.trim() : (ia.chaves[ia.provedor] || ''));
         c.querySelector('[data-resumo]').innerHTML = !tem ? '<p class="muted" style="margin:0">Nenhuma chave cadastrada. A IA está desligada.</p>' :
           '<div class="row" style="gap:12px">' + IA.chip() + '<div><b>' + esc(nomeProv(k)) + '</b><br><small class="muted">Modelo: ' + esc(mod) + '</small></div></div>' +
           '<ul class="list-plain" style="margin-top:10px;font-size:13.5px"><li>Análises, ações 5W2H, projetos, relatórios, gráficos e e-mails: <b>' + esc(nomeProv(k)) + '</b></li>' +
-          '<li>Transcrição de reuniões: <b>' + (tr === 'navegador' ? 'ao vivo pelo navegador' + (k === 'anthropic' ? ' (o Claude não recebe áudio)' : '') : esc(nomeProv(k))) + '</b></li><li>ATA automática: <b>' + esc(nomeProv(k)) + '</b></li></ul>' +
+          '<li>Transcrição de reuniões: <b>' + (tr === 'navegador' ? 'ao vivo pelo navegador (o áudio vai ao Google/Microsoft)' : tr === 'local' ? 'no próprio computador' + (k === 'anthropic' ? ' (o Claude não recebe áudio)' : '') : esc(nomeProv(k))) + '</b></li><li>ATA automática: <b>' + esc(nomeProv(k)) + '</b></li></ul>' +
           (ko === null && inOrg && inOrg.value.trim() ? '<p style="color:var(--bad);margin:8px 0 0;font-size:13px">A chave da instituição não foi reconhecida.</p>' : '');
       }
       if (inMod) inMod.value = ia.modelos[ia.provedor] && ia.modelos[ia.provedor] !== prov[ia.provedor].modelos[0] ? ia.modelos[ia.provedor] : '';
@@ -364,7 +366,8 @@
           if (inOrg) {
             ia.chaves = novas; if (k) { ia.provedor = k; ia.modelos[k] = (inMod.value.trim()) || prov[k].modelos[0]; }
             var esfNovo = c.querySelector('[data-esforco]').value; if (esfNovo !== IA.esforco()) ia.esforcoEscolhido = true; ia.esforco = esfNovo; ia.fallback = c.querySelector('[data-fb]').value === '1'; ia.conferir = c.querySelector('[data-conf]').value === '1';
-            V.S.config.transcricao.provedor = c.querySelector('[data-tprov]').value; V.S.config.transcricao.modeloOpenai = c.querySelector('[data-tmod]').value.trim() || 'whisper-1';
+            V.S.config.transcricao.provedor = c.querySelector('[data-tprov]').value; V.S.config.transcricao.modeloOpenai = c.querySelector('[data-tmod]').value.trim() || 'gpt-4o-transcribe';
+            V.S.config.transcricao.modeloLocal = c.querySelector('[data-tlocal]').value; V.S.config.transcricao.revisar = c.querySelector('[data-trev]').value === '1';
           }
           V.eu.chaves = minhas; V.eu.provedor = ke || '';
           if (inOrg) inOrg.value = IA.mascara(novas[k]); inEu.value = IA.mascara(minhas[ke]);

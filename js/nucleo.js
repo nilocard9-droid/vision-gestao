@@ -144,7 +144,7 @@
       usuarios: [], projetos: [], tarefas: [], reunioes: [], conversas: [],
       config: {
         ia: { provedor: 'anthropic', modelos: { anthropic: 'claude-opus-5-5', openai: 'gpt-4o', gemini: 'gemini-3.8-flash' }, chaves: { anthropic: '', openai: '', gemini: '' }, esforco: 'medium', fallback: true },
-        transcricao: { provedor: 'auto', modeloOpenai: 'whisper-1' },
+        transcricao: { provedor: 'auto', modeloOpenai: 'gpt-4o-transcribe', modeloLocal: 'small', revisar: true, v3: true },
         cobranca: { diasSemAtualizacao: 7, avisoDiasAntes: 3, assinatura: '' }
       },
       log: []
@@ -154,6 +154,7 @@
   V.carregar = function () {
     return op('estado', 'readonly', function (s) { return s.get('principal'); }).then(function (v) {
       if (v && v.config && v.config.transcricao && !v.config.transcricao.v2) { v.config.transcricao.provedor = 'auto'; v.config.transcricao.v2 = true; } // migra para IA única
+      if (v && v.config && v.config.transcricao && !v.config.transcricao.v3) { var tv = v.config.transcricao; if (!tv.modeloOpenai || tv.modeloOpenai === 'whisper-1') tv.modeloOpenai = 'gpt-4o-transcribe'; if (!tv.modeloLocal) tv.modeloLocal = 'small'; if (tv.revisar == null) tv.revisar = true; tv.v3 = true; } // transcrição mais fiel
       if (v) { var base = estadoVazio(); V.S = Object.assign(base, v); V.S.config = Object.assign(base.config, v.config || {}); V.S.config.ia = Object.assign(estadoVazio().config.ia, (v.config || {}).ia || {}); }
       return V.S;
     });

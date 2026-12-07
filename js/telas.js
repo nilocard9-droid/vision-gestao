@@ -60,7 +60,7 @@
     var gPrazo = { tipo: 'rosca', vertical: true, centro: 'ações', alerta: 1, rotulos: ['Dentro do prazo', 'Fora do prazo', 'Concluídas'],
       series: [{ nome: 'Ações', valores: [nDentro, nFora, nConc], cores: ['#2C6FA3', '#E5534B', '#2F8A5F'] }], links: ['#/tarefas?f=dentroprazo', '#/tarefas?f=atrasada', '#/tarefas?f=concluidas'] };
     /* 2) comparativo das abertas por status: dentro × fora do prazo em cada um */
-    var gComp = { tipo: 'empilhado', rotulos: stAb.map(function (s) { return s.nome; }), series: [
+    var gComp = { tipo: 'empilhado', vazio: 'Nenhuma ação aberta no momento.', rotulos: stAb.map(function (s) { return s.nome; }), series: [
       { nome: 'Dentro do prazo', cor: '#2C6FA3', valores: stAb.map(function (s) { return ts.filter(function (t) { return t.status === s.id && !ehAtras(t); }).length; }) },
       { nome: 'Fora do prazo', cor: '#E5534B', valores: stAb.map(function (s) { return ts.filter(function (t) { return t.status === s.id && ehAtras(t); }).length; }) }],
       links: [stAb.map(function (s) { return '#/tarefas?status=' + s.id + '&f=naoatrasada'; }), stAb.map(function (s) { return '#/tarefas?status=' + s.id + '&f=atrasada'; })] };
@@ -81,7 +81,7 @@
     var gResp = { tipo: 'barras-h', rotulos: rk.map(V.nome), series: [{ nome: 'Abertas', valores: rk.map(function (k) { return resp[k].a; }), cores: rk.map(function (k) { return resp[k].x ? '#B8322A' : '#164C72'; }) }] };
     var semanas = [], vals = []; for (var w = 7; w >= 0; w--) { var ini = new Date(V.hoje().getTime() - (w * 7 + 6) * 86400000), fim = new Date(V.hoje().getTime() - w * 7 * 86400000 + 86399999);
       semanas.push(ini.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })); vals.push(concl.filter(function (t) { var d = new Date(t.concluidaEm || t.atualizadoEm); return d >= ini && d <= fim; }).length); }
-    var gSem = { tipo: 'linha', rotulos: semanas, series: [{ nome: 'Concluídas', valores: vals, cor: '#B88A4A' }] };
+    var gSem = { tipo: 'linha', vazio: 'Nenhuma ação concluída nas últimas semanas.', rotulos: semanas, series: [{ nome: 'Concluídas', valores: vals, cor: '#B88A4A' }] };
     var atencao = ab.filter(V.precisaCobranca).sort(function (a, b) { var o = { atrasada: 0, parada: 1, vence: 2 }; return o[V.situacao(a).id] - o[V.situacao(b).id] || (V.situacao(b).dias || 0) - (V.situacao(a).dias || 0); });
 
     function lista(arr, vazio) {
