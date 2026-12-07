@@ -763,11 +763,13 @@
         '<label class="field"><span>' + (u ? 'Nova senha (deixe em branco para manter)' : 'Senha inicial (ou deixe em branco e envie convite)') + '</span><input class="input" type="password" name="senha" autocomplete="new-password"></label><label class="field"><span>Cor</span><input class="input" type="color" name="cor" value="' + esc(d.cor) + '" style="padding:4px"></label></div>' +
         '<fieldset class="clr"' + (proprio ? ' disabled' : '') + '><legend>Nível de acesso (clearance) *' + (proprio ? ' <small class="muted">— você não pode alterar o próprio nível</small>' : '') + '</legend>' + papeis.map(function (k) {
           var p = V.PAPEIS[k]; return '<label class="clr-op"><input type="radio" name="papel" value="' + k + '"' + (k === d.papel ? ' checked' : '') + '><span class="clr-n">N' + p.nivel + '</span><span><b>' + esc(p.nome) + '</b><small>' + esc(p.desc) + '</small></span></label>';
-        }).join('') + '</fieldset><label class="field" data-funcao' + (d.papel === 'gestor' ? '' : ' hidden') + '><span>Função na Direção (100% de acesso)</span><select class="input" name="funcao">' + V.opcoes(V.FUNCOES_DIRECAO.map(function (x) { return { id: x, nome: x }; }), d.funcao || '', '— escolha —') + '</select></label><div data-limite>' + V.limiteHtml(d.papel || 'colaborador') + '</div>' +
+        }).join('') + '</fieldset><label class="field" data-funcao' + (d.papel === 'gestor' ? '' : ' hidden') + '><span>Função na Direção (100% de acesso)</span><select class="input" name="funcao">' + V.opcoes(V.FUNCOES_DIRECAO.map(function (x) { return { id: x, nome: x }; }), d.funcao || '', '— escolha —') + '</select></label>' + (V.ehAdmin() ? '<label class="field" data-ti' + (proprio || d.papel === 'gestor' ? '' : ' hidden') + '><span><input type="checkbox" name="ti"' + (d.papel === 'gestor' && d.ti === true ? ' checked' : '') + '> <b>Acesso total: Diretor + TI</b></span><small class="muted">Vê e edita tudo, inclusive o planejamento estratégico, e administra o sistema. Use só para quem responde pela instituição: tira a separação entre quem configura e quem decide.</small></label>' : '') +
+        '<div data-limite>' + V.limiteHtml(d.papel || 'colaborador') + '</div>' +
         '<div class="notice">' + ic('escudo') + '<div>Cada pessoa entra com <b>usuário e senha próprios</b> e só vê o que o perfil permite. Peça para trocar a senha no primeiro acesso (Configurações › Meu perfil).</div></div></div>',
       rodape: (u && u.id !== V.eu.id ? '<button class="btn danger" data-des>' + ic('lixo') + (u.ativo === false ? 'Reativar' : 'Desativar') + '</button><span class="spacer"></span>' : '') + '<button class="btn" data-c>Cancelar</button><button class="btn primary" data-ok>' + ic('check') + 'Salvar</button>',
       aoAbrir: function (el, fechar) {
-        V.$$('[name="papel"]', el).forEach(function (r) { r.onchange = function () { el.querySelector('[data-limite]').innerHTML = V.limiteHtml(r.value); el.querySelector('[data-funcao]').hidden = r.value !== 'gestor'; }; });
+        V.$$('[name="papel"]', el).forEach(function (r) { r.onchange = function () { el.querySelector('[data-limite]').innerHTML = V.limiteHtml(r.value); el.querySelector('[data-funcao]').hidden = r.value !== 'gestor'; var dt = el.querySelector('[data-ti]'); if (dt) dt.hidden = !(proprio || r.value === 'gestor'); }; });
+        var cti = el.querySelector('[name="ti"]'); if (cti) cti.onchange = function () { var pc = el.querySelector('[name="papel"]:checked'); el.querySelector('[data-funcao]').hidden = !(cti.checked || (pc && pc.value === 'gestor')); };
         var f = function (n) { return el.querySelector('[name="' + n + '"]'); };
         el.querySelector('[data-c]').onclick = fechar;
         var des = el.querySelector('[data-des]'); if (des) des.onclick = function () { u.ativo = u.ativo === false; V.salvar(); V.registrar(u.ativo ? 'Usuário reativado' : 'Usuário desativado', u.nome); fechar(); V.rota(); };
@@ -781,6 +783,9 @@
           if (u && u.papel === 'admin' && !V.ehAdmin()) { V.toast('Só um administrador altera outro administrador.'); return; }
           ['nome', 'email', 'telefone', 'cargo', 'setor', 'chefeId', 'cor'].forEach(function (k) { o[k] = f(k).value.trim(); });
           if (!proprio) o.papel = nivel.value;
+          var tiEl = f('ti');
+          if (tiEl && V.ehAdmin()) { if (tiEl.checked) { if (o.papel !== 'gestor' || !o.ti) V.registrar('Acesso total (Diretor + TI) concedido', o.nome || ''); o.papel = 'gestor'; o.ti = true; } else if (o.ti) { o.ti = false; if (proprio) o.papel = 'admin'; V.registrar('Acesso total retirado', o.nome || ''); } }
+          if (o.papel !== 'gestor') o.ti = false;
           o.funcao = o.papel === 'gestor' ? f('funcao').value : '';
           if (o.setor && (V.S.org.setores || []).indexOf(o.setor) < 0) V.S.org.setores.push(o.setor);
           var fim = function () { if (!u) V.S.usuarios.push(o); V.salvar(); V.registrar(u ? 'Usuário editado' : 'Usuário criado', o.nome); fechar(); V.toast('Usuário salvo.'); V.rota(); };

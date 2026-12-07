@@ -193,7 +193,7 @@
   };
   /* funções da Direção (todas com 100% de acesso) */
   V.FUNCOES_DIRECAO = ['Presidente', 'Superintendente', 'Diretor Executivo', 'Controladoria'];
-  V.nivelNome = function (u) { if (!u) return ''; if (u.global && V.modoDemo) return 'Acesso global (testes)'; var p = V.PAPEIS[u.papel] || {}; return u.papel === 'gestor' && u.funcao ? u.funcao : (p.nome || ''); };
+  V.nivelNome = function (u) { if (!u) return ''; if (u.global && V.modoDemo) return 'Acesso global (testes)'; var p = V.PAPEIS[u.papel] || {}; return (u.papel === 'gestor' && u.funcao ? u.funcao : (p.nome || '')) + (u.papel === 'gestor' && u.ti === true ? ' + TI' : ''); };
   /* limite de atuação de cada nível (o servidor aplica as mesmas regras) */
   V.LIMITES = {
     admin: { ve: ['Configurações, cadastro de pessoas e registro de auditoria', 'Só os projetos e ações em que estiver como responsável ou participante'], faz: ['Cadastra pessoas e define o nível de acesso', 'Configura chave de IA, e-mail (SMTP), integrações, LGPD e backup', 'Instala e mantém o servidor'], nao: ['Não vê projetos, ações nem o Painel Financeiro de outras pessoas', 'Não valida projetos nem faz consideração da Direção', 'Não altera o próprio nível'] },
@@ -225,7 +225,7 @@
   V.podeAdministrar = function (u) { u = u || V.eu; return !!u && (u.papel === 'gestor' || u.papel === 'admin'); }; // Diretor ou TI: cadastros e configurações
   V.veTudo = function (u) { u = u || V.eu; return !!u && (u.papel === 'gestor' || u.papel === 'admin'); }; // Direção e TI veem tudo (TI sem editar a gestão)
   V.criaProjeto = function (u) { u = u || V.eu; return !!u && (u.papel === 'gestor' || u.papel === 'coordenador'); };
-  V.ehAdmin = function (u) { u = u || V.eu; return !!u && (u.papel === 'admin' || (V.modoDemo && !!u.global)); }; // na demonstração, a conta de acesso global também é TI
+  V.ehAdmin = function (u) { u = u || V.eu; return !!u && (u.papel === 'admin' || (u.papel === 'gestor' && u.ti === true) || (V.modoDemo && !!u.global)); }; // acesso total: Diretor que também é TI // na demonstração, a conta de acesso global também é TI
   V.nomeNivel = function (u) { return V.nivelNome(u); };
   /* subordinados diretos e indiretos (chefe → coordenados) */
   V.subordinados = function (id) {

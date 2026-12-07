@@ -198,6 +198,7 @@
     ]
   };
   /* (conteúdo interno removido) */
+  /* (conteúdo interno removido) */
   ES.kpiPorNome = function (e, nome) { var s = sem(nome); return (e || E()).kpis.find(function (k) { return sem(k.nome) === s; }); };
 
   /* =================== fluxograma do desdobramento (árvore com coordenadas) =================== */
@@ -847,13 +848,14 @@
   var ABAS_T = [['visao', 'Visão geral', 'painel'], ['mapa', 'Mapa BSC', 'alvo'], ['kpis', 'KPIs por setor', 'grafico'], ['fluxo', 'Desdobramento', 'lista'], ['alinhamento', 'Alinhamento', 'escudo'], ['estrutura', 'Estrutura', 'hierarquia']];
   V.telas.estrategia = function (main, params) {
     var e = ES.dados(), aba = ABAS_T.some(function (a) { return a[0] === params.aba; }) ? params.aba : 'visao', ed = ES.podeEditar();
-    var botoesTopo = '<div class="row estr-botoes">' + (ed ? '<button class="btn" data-imp-docs title="A IA lê o plano estratégico (PDF, Word, planilha, imagem) e monta a estrutura">' + ic('ia') + 'Importar documentos</button><button class="btn" data-imp-xl>' + ic('planilha') + 'Importar Excel</button><button class="btn" data-modelo>' + ic('baixar') + 'Modelo Excel</button>' : '') +
+    var botoesTopo = '<div class="row estr-botoes">' + (ed && !e && ES.carregarOficial ? '<button class="btn gold" data-oficial title="Usa o BSC e o Planejamento Estratégico oficiais do hospital, sem dados simulados">' + ic('alvo') + 'Carregar planejamento oficial</button>' : '') + (ed ? '<button class="btn" data-imp-docs title="A IA lê o plano estratégico (PDF, Word, planilha, imagem) e monta a estrutura">' + ic('ia') + 'Importar documentos</button><button class="btn" data-imp-xl>' + ic('planilha') + 'Importar Excel</button><button class="btn" data-modelo>' + ic('baixar') + 'Modelo Excel</button>' : '') +
       (e ? '<button class="btn gold" data-xl-fluxo>' + ic('planilha') + 'Fluxograma em Excel</button>' : '') + '</div>';
     if (!e) {
       main.insertAdjacentHTML('beforeend', '<div class="card estr-vazio"><div class="estr-vazio-ic">' + ic('alvo') + '</div><h2>Planejamento Estratégico</h2><p>Monte o encadeamento completo: <b>missão e visão → eixos → objetivos do Balanced Scorecard → KPIs por setor → projetos → ações</b>. Tudo ligado, com farol de metas e fluxograma em Excel e PDF.</p>' +
         (ed ? '<div class="row" style="justify-content:center;flex-wrap:wrap;gap:8px"><button class="btn primary" data-zero>' + ic('editar') + 'Começar do zero</button>' + botoesTopo.replace('<div class="row estr-botoes">', '').replace(/<\/div>$/, '') + '</div>' : '<p class="muted">A direção ainda não cadastrou o planejamento.</p>') + '</div>');
       ligarTopo(main);
       var z = main.querySelector('[data-zero]'); if (z) z.onclick = function () { V.S.config.estrategia = ES.vazio(); ES.editar('identidade'); };
+      var ofi = main.querySelector('[data-oficial]'); if (ofi) ofi.onclick = function () { var r = ES.carregarOficial(); V.toast('Planejamento oficial carregado: ' + r.eixos.length + ' eixos, ' + r.objetivos.length + ' objetivos, ' + r.kpis.length + ' KPIs.'); V.rota(); };
       return;
     }
     main.insertAdjacentHTML('beforeend',
